@@ -5,15 +5,18 @@
 #
 # Usage (from reproducibility/, so that the renv library is used):
 #   Rscript help_screenshots/capture_help_screenshots.R [--only=1,3] [--out=<folder>] [--scale=2]
-#       [--width=1400] [--port=4890] [--h5=<file>] [--compass-timeout=600] [--colors=256] [--bundle=TRUE]
+#       [--width=1400] [--port=4890] [--h5=<file>] [--compass-timeout=600] [--colors=128] [--bundle=TRUE]
 # --only   numbers of the shots to save (the earlier steps they depend on are always run)
 # --out    output folder (default: help_screenshots/screenshots/<date>_<time>, never overwritten)
-# --scale  device pixel ratio of the capture (2 = twice the CSS pixels)
+# --scale  device pixel ratio of the capture (default 2 = twice the CSS pixels, 2,800 px wide; the images of 0.99.15)
 # --bundle also download the reproducibility archive of the session (Download tab) into the output folder
-# --colors size of the palette of the saved PNG (default 256; 0 keeps the full-colour capture). Screenshots of a
+# --colors size of the palette of the saved PNG (default 128; 0 keeps the full-colour capture). Screenshots of a
 #          user interface have few colours: 256 divides the file by 2 to 3 with no visible change (mean absolute
-#          error 0.0002 on a 2,800 px capture). The palette is computed in sRGB: with the default colour space
-#          of magick::image_quantize() the colours are darkened.
+#          error 0.0002 on a 2,800 px capture). At scale 2 the 13 images take 5.2 MB with 256 colours, which would
+#          put the source tarball of the package above the 10 MB limit of Bioconductor; with 128 colours they take
+#          3.3 MB (mean absolute error 0.004 against the 256-colour capture, no visible change on the UMAPs).
+#          The palette is computed in sRGB: with the default colour space of magick::image_quantize() the colours
+#          are darkened.
 # Needs Chrome or Chromium, and the packages chromote, callr, jsonlite and magick, which are not in renv.lock. It was run
 # from a scratch directory with the renv library on R_LIBS (the renv autoloader of reproducibility/ hides packages that are
 # not in its library):  R_LIBS=<renv library> Rscript <path>/capture_help_screenshots.R
@@ -41,11 +44,11 @@ option <- function(name, default) {
     if (length(hit) > 0L) sub(sprintf("^--%s=", name), "", hit[[1L]]) else default
 }
 only <- as.integer(strsplit(option("only", paste(1:13, collapse = ",")), ",", fixed = TRUE)[[1L]])
-scale <- as.numeric(option("scale", "1"))
+scale <- as.numeric(option("scale", "2"))
 width <- as.integer(option("width", "1400"))
 port <- as.integer(option("port", "4890"))
 compass_timeout <- as.numeric(option("compass-timeout", "600"))
-colors <- as.integer(option("colors", "256"))
+colors <- as.integer(option("colors", "128"))
 h5_file <- normalizePath(option("h5", file.path(script_dir, "..", "data", "test_dataset.h5")), mustWork = TRUE)
 out <- option("out", file.path(script_dir, "screenshots", format(Sys.time(), "%Y%m%d_%H%M%S")))
 dir.create(out, recursive = TRUE, showWarnings = FALSE)
@@ -185,9 +188,14 @@ if (any(c(7L, 9L, 12L) %in% only)) {
     suppressMessages(library(ScIGMA))
     pipeline_obj <- targets::tar_read_raw("ScIGMA_obj", store = file.path(script_dir, "..", "_targets"))
     pipeline_cells <- colnames(pipeline_obj$mae[["proteins"]])
-    obj <- suppressMessages(ScIGMA:::loadH5_HDF5_biocond(filepath = h5_file, sample_name = "screenshots", omic_type = "DNA+protein"))
-    obj <- suppressMessages(ScIGMA:::filter_and_annotate_variants(obj, min_dp = 10, min_gq = 30, vaf_ref = 5, vaf_hom = 95, vaf_het = 30,
-                                                                  min_cell_pt = 50, min_mut_cell_pt = 1))
+    obj <- suppressMessages(ScIGMA::read_tapestri_h5(filepath = h5_file, sample_name = "screenshots", omic_type = "DNA+protein"))
+    # The cells of the application: its filter run with the defaults of the filter panel (the same values, read from
+    # the package, so that the gates are placed on the same cells whatever the defaults)
+    defaults <- ScIGMA:::scigma_filter_defaults()
+    obj <- suppressMessages(ScIGMA::filter_annotate_variants(obj, min_dp = defaults$min_dp, min_gq = defaults$min_gq,
+                                                             vaf_ref = defaults$vaf_ref, vaf_hom = defaults$vaf_hom,
+                                                             vaf_het = defaults$vaf_het, min_cell_pt = defaults$min_cell_pt,
+                                                             min_mut_cell_pt = defaults$min_mut_cell_pt))
     variants <- as.data.frame(SummarizedExperiment::rowData(obj$mae[["dna_variants"]]))
     variants <- variants[variants$gene %in% "TP53" & variants$cdna %in% c("c.700T>C", "c.672+1G>A", "c.638G>A", "c.406dup"), , drop = FALSE]
     obj$variants.filtered <- variants

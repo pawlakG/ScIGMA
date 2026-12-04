@@ -25,7 +25,7 @@ copy_config(out)
 
 h5 <- normalizePath(config_file_path(cfg$dataset$file), mustWork = TRUE)
 message("Loading ", h5)
-obj <- suppressMessages(v("loadH5_HDF5_biocond")(filepath = h5, sample_name = cfg$dataset$sample_name))
+obj <- suppressMessages(v("read_tapestri_h5")(filepath = h5, sample_name = cfg$dataset$sample_name))
 experiment <- obj$mae[["dna_variants"]]
 ids <- rownames(experiment)
 chrom <- sub("^chr", "", sub(":.*$", "", ids))

@@ -142,11 +142,11 @@ load_filtered_object <- function(cfg) {
     f <- cfg$filters
     h5 <- normalizePath(config_file_path(cfg$dataset$file), mustWork = TRUE)
     message("Loading ", h5)
-    obj <- suppressMessages(v("loadH5_HDF5_biocond")(filepath = h5, sample_name = cfg$dataset$sample_name))
+    obj <- suppressMessages(v("read_tapestri_h5")(filepath = h5, sample_name = cfg$dataset$sample_name))
     variants <- unlist(cfg$variants)
     preselect <- isTRUE(f$preselect)
     if (identical(cfg$annotation, "vep")) {
-        obj <- suppressMessages(v("filter_and_annotate_variants")(
+        obj <- suppressMessages(v("filter_annotate_variants")(
             obj,
             min_dp = f$min_dp,
             min_gq = f$min_gq,

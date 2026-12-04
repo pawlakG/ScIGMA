@@ -15,14 +15,14 @@ run_scigma_pipeline <- function(
 
     # 1. High-Fidelity Data Ingestion
     message("Loading HDF5 matrix...")
-    ScIGMA_data <- ScIGMA:::loadH5_HDF5_biocond(
+    ScIGMA_data <- ScIGMA::read_tapestri_h5(
         filepath = h5_path,
         sample_name = "Zenodo_AML_Test"
     )
 
     # 2. Rigorous Variant Filtering & Annotation (VEP/ClinVar)
     message("Filtering and annotating variants...")
-    ScIGMA_data <- ScIGMA:::filter_and_annotate_variants(
+    ScIGMA_data <- ScIGMA::filter_annotate_variants(
         obj = ScIGMA_data,
         min_dp = params$variant_filtering$min_dp,
         min_gq = params$variant_filtering$min_gq,

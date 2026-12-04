@@ -12,7 +12,7 @@ generate_multi_umap_dna_genotype(
 )
 }
 \arguments{
-\item{obj}{A `ScIGMA_object` with a UMAP.}
+\item{obj}{A \code{ScIGMA_object} with a UMAP.}
 
 \item{variant_id}{The targeted variant (row name of the DNA assays).}
 
@@ -20,20 +20,19 @@ generate_multi_umap_dna_genotype(
 native calls when COMPASS has not been run, with a warning).}
 
 \item{show_origin}{Logical. Show the origin of the genotypes (native, imputed)
-and the source of the genotypes in the caption. `FALSE` draws
+and the source of the genotypes in the caption. \code{FALSE} draws
 the genotypes alone, as figures did before the origin was shown.}
 }
 \value{
 A ggplot.
 }
 \description{
-The colour is the genotype. With `show_origin`, the shape says where it comes
+The colour is the genotype. With \code{show_origin}, the shape says where it comes
 from (a filled circle for a native call, an open circle for a genotype that
 COMPASS imputed), and the caption gives the share of each origin.
 }
 \examples{
-\dontrun{
-generate_multi_umap_dna_genotype(scigma, rownames(scigma$variants.filtered)[1])
-generate_multi_umap_dna_genotype(scigma, "chr17:7577581:A/G", show_origin = FALSE)
-}
+obj <- example_scigma_object()
+generate_multi_umap_dna_genotype(obj, rownames(obj$variants.filtered)[1])
+generate_multi_umap_dna_genotype(obj, "chr17:7577581:A/G", show_origin = FALSE)
 }

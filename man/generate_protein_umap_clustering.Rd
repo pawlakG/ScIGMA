@@ -6,12 +6,19 @@
 \usage{
 generate_protein_umap_clustering(obj)
 }
+\arguments{
+\item{obj}{A \code{ScIGMA_object} (R6) with a protein UMAP and a clustering of its
+Seurat object.}
+}
 \value{
-See function documentation for details.
+A ggplot. An error is raised when the UMAP or the clustering was not
+computed.
 }
 \description{
-Generate Protein UMAP with Unsupervised Clustering
+The UMAP of the protein experiment, coloured by the cluster of each cell
+(\code{seurat_clusters}, see \code{\link[=run_protein_clustering]{run_protein_clustering()}}).
 }
 \examples{
-x <- 1
+obj <- example_scigma_object()
+generate_protein_umap_clustering(obj)
 }

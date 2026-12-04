@@ -20,7 +20,7 @@ mod_analysis_overview_ui <- function(id) {
                 card(
                     fileInput(
                         ns("file_h5file"),
-                        label = "1. Upload you H5 file.",
+                        label = "1. Upload your H5 file.",
                         accept = ".h5"
                     )
                 )
@@ -108,7 +108,7 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
                 ScIGMA_profile(
                     "1. Load data (File)",
                     {
-                        loadH5_HDF5_biocond(
+                        read_tapestri_h5(
                             filepath = filePath,
                             sample_name = sampleName,
                             omic_type = fileType
@@ -228,7 +228,7 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
             watch("dataLoaded")
             message(whereami::whereami())
             if (!is.null(ScIGMA_data$mae)) {
-
+                defaults <- scigma_filter_defaults()
 
                 tagList(
                     mod_variant_selection_ui(ns("variant_selection")),
@@ -247,7 +247,7 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
                             numericInput(
                                 ns("overview_preprocess_minDp"),
                                 "Min DP",
-                                value = 10,
+                                value = defaults$min_dp,
                                 min = 0
                             )
                         ),
@@ -256,7 +256,7 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
                             numericInput(
                                 ns("overview_preprocess_minGq"),
                                 "Min GQ",
-                                value = 30,
+                                value = defaults$min_gq,
                                 min = 0
                             )
                         ),
@@ -265,7 +265,7 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
                             numericInput(
                                 ns("overview_preprocess_vafRef"),
                                 "Max VAF Ref (%)",
-                                value = 5,
+                                value = defaults$vaf_ref,
                                 min = 0,
                                 max = 100
                             )
@@ -275,7 +275,7 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
                             numericInput(
                                 ns("overview_preprocess_vafHom"),
                                 "Min VAF Hom (%)",
-                                value = 95,
+                                value = defaults$vaf_hom,
                                 min = 0,
                                 max = 100
                             )
@@ -286,8 +286,8 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
                             4,
                             numericInput(
                                 ns("overview_preprocess_vafHet"),
-                                "Max VAF Het (%)",
-                                value = 30,
+                                "Min VAF Het (%)",
+                                value = defaults$vaf_het,
                                 min = 0,
                                 max = 100
                             )
@@ -297,7 +297,7 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
                             numericInput(
                                 ns("overview_preprocess_minCellPt"),
                                 "min.cell.pt (%)",
-                                value = 50,
+                                value = defaults$min_cell_pt,
                                 min = 0,
                                 max = 100
                             )
@@ -307,7 +307,7 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
                             numericInput(
                                 ns("overview_preprocess_minMutCellPt"),
                                 "min.mut.cell.pt (%)",
-                                value = 1,
+                                value = defaults$min_mut_cell_pt,
                                 min = 0,
                                 max = 100
                             )
@@ -375,7 +375,7 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
                     message(whereami::whereami())
 
                     # Execute Pipeline: Filter + Annotate + Proportions
-                    temp_scigma_obj <- filter_and_annotate_variants(
+                    temp_scigma_obj <- filter_annotate_variants(
                         obj = ScIGMA_data,
                         min_dp = overview_preprocess_minDp,
                         min_gq = overview_preprocess_minGq,
@@ -394,9 +394,6 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
 
                     # Update Global R6 Reference
                     ScIGMA_data$mae <- temp_scigma_obj$mae
-
-                    # Sanitize MAE
-                    ScIGMA_data$mae <- sanitize_mae_strings(ScIGMA_data$mae)
 
                     ScIGMA_data$cnv_dp_filtered <- NULL
                     TRUE
@@ -423,7 +420,7 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
             }
 
             record_analysis_step(ScIGMA_data, "variant_filtering", list(
-                function_called = "filter_and_annotate_variants",
+                function_called = "filter_annotate_variants",
                 min_dp = overview_preprocess_minDp,
                 min_gq = overview_preprocess_minGq,
                 vaf_ref = overview_preprocess_vafRef,

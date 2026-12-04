@@ -7,20 +7,26 @@
 normalize_protein_dsb(obj, min_bg_counts = 10, max_bg_counts = 500)
 }
 \arguments{
-\item{obj}{A `ScIGMA_object` (R6).}
+\item{obj}{A \code{ScIGMA_object} (R6).}
 
 \item{min_bg_counts}{Minimum number of background counts to include an empty droplet.}
 
 \item{max_bg_counts}{Maximum number of background counts to include an empty droplet.}
 }
 \value{
-The input `ScIGMA_object` with `protein.mtx` normalized and
- `protein.normalize.method` set to "DSB normalized".
+The \code{ScIGMA_object}, with the normalized counts in the assay
+\code{normalized} of the \code{proteins} experiment and the method,
+\code{"DSB normalized"}, in
+\code{S4Vectors::metadata(obj$mae)$protein_normalize_method}.
 }
 \description{
 Normalizes protein expression data using the DSB method, which corrects for background
 noise using empty droplets.
 }
 \examples{
-x <- 1
+example_file <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA")
+obj <- read_tapestri_h5(example_file, sample_name = "example")
+# The empty droplets of the file are the background
+obj <- normalize_protein_dsb(obj, min_bg_counts = 10, max_bg_counts = 500)
+SummarizedExperiment::assayNames(obj$mae[["proteins"]])
 }

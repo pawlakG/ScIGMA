@@ -1,0 +1,111 @@
+\name{ScIGMANews}
+\title{ScIGMA News}
+
+\section{Changes in version 0.99.15}{
+  \itemize{
+    \item The heterozygous allele frequency threshold of the variant filters is
+      labelled \dQuote{Min VAF Het}: a heterozygous call below it is set to
+      missing (it was labelled as a maximum).
+    \item The message of the scADT-seq UMAP tab before any gate is saved names
+      the scADT-seq Gating tab.
+    \item The About tab shows the installed version of the package (it showed
+      1.0.0), links to the repository of the package and no longer shows a
+      placeholder citation.
+    \item The defaults of the variant filters are the same in the application,
+      in \code{filter_annotate_variants()} and in the internal filter: those
+      of the reproducibility pipeline of the manuscript (\code{min_dp} 10,
+      \code{min_gq} 30, \code{vaf_ref} 5, \code{vaf_hom} 95, \code{vaf_het}
+      30, \code{min_cell_pt} 10, \code{min_mut_cell_pt} 10). The application
+      used \code{min_cell_pt} 50 and \code{min_mut_cell_pt} 1: with the
+      defaults it now keeps at least the cells it kept before, and the variants
+      that are genotyped in more than 10 percent of the cells and mutated in
+      more than 10 percent of them.
+    \item The help says how each threshold is applied, in the application and
+      in \code{?filter_annotate_variants}; \code{min_cell_pt} also filters the
+      cells.
+    \item The help says that ScIGMA does not call variants (it reads the
+      genotype calls of the Tapestri pipeline), explains the number of chains
+      and the chain length of COMPASS and when to change them, says where a
+      copy-neutral loss of heterozygosity can be seen (the COMPASS tree, not
+      the CNV tab), and defines the ridge plot and the Protein Percentage
+      Distribution (share of each antibody in all the antibody reads).
+    \item The About tab, the README and the vignette credit the related tools
+      (mosaic, optima, scafari, scDNA, Tapestri Insights) with their
+      references.
+    \item The ridge plot shows a choice of markers (\emph{Markers shown}; the
+      first 20 of the panel by default) and its height grows with their
+      number, so that panels of more than 20 antibodies stay readable;
+      \code{generate_protein_ridgeplot()} takes a \code{markers} argument.
+    \item \code{DESCRIPTION} declares a minimum version for every dependency
+      outside base R: the lowest versions with which the test suite was run and
+      passed (Bioconductor 3.23; Seurat 5.5.0 and later, for example).
+    \item The About tab lists the real dependencies of the package, read from
+      its \code{DESCRIPTION}, with the version installed, the minimum version
+      required and whether the installed version meets it (the table was
+      written by hand, with versions that were no longer those installed), and
+      gives the e-mail address of the maintainer.
+    \item The genotypes of the variants per protein cluster (multi-omics tab,
+      \code{generate_multi_barplot_variant_genotype()}) are drawn with one
+      panel per cluster on a shared frequency axis, so that the bars of two
+      clusters are no longer side by side.
+    \item The screenshots of the Help tab are captured again from this version,
+      at twice the resolution (2,800 pixels wide).
+    \item The distributions of the clones per protein cluster and per gate
+      (multi-omics tab) write the percentage and the count of each bar
+      vertically, on one line: the labels of neighbouring bars no longer
+      overlap. The upload label of the Load tab reads \dQuote{Upload your
+      H5 file}.
+  }
+}
+
+\section{Changes in version 0.99.14}{
+  \itemize{
+    \item The steps of the analysis that the application runs are exported, for
+      scripts and vignettes: \code{read_tapestri_h5()},
+      \code{filter_annotate_variants()}, \code{select_variants()},
+      \code{run_cnv_analysis()}, \code{run_protein_pca()},
+      \code{run_protein_umap()} and \code{set_protein_gates()}.
+    \item \code{filter_annotate_variants()} takes an \code{annotation} argument:
+      with it the Ensembl VEP service is not contacted.
+    \item Example data (\code{inst/extdata}, a subset of the public Mission Bio
+      4 cell line dataset, made by \code{inst/scripts/make_example_data.R}) and
+      \code{example_scigma_object()}. Every help page of an exported function
+      has a runnable example.
+    \item A vignette runs the whole workflow on the example data.
+    \item The code adapted from the optima package (Pei, Griffard et al.,
+      Bioinformatics 2023; MIT licence) is credited: the reading of the file,
+      the filters of the genotype calls and the CLR normalization. Its authors
+      are listed as contributors and its licence notice is in the file
+      \code{COPYRIGHTS}. The help pages of the protein normalizations describe
+      where the result is stored (they named fields that do not exist).
+    \item The help of \code{run_cnv_analysis()} states that the native clones
+      are used by default, also after COMPASS, and the vignette gives the
+      evidence for the diploid reference of the example (TOM-1).
+    \item The help pages are written in roxygen markdown: code is shown as code
+      and the references to other functions are links.
+    \item The classes \code{ScIGMA_object}, \code{ExpressionProfile} and
+      \code{NSP} are documented. The placeholder \code{inst/CITATION} was
+      removed: the citation is built from \code{DESCRIPTION} until the paper
+      has a DOI.
+    \item The default branch of the GitHub repository holds the package only: the
+      reproducibility pipeline, the renv environment and the installation script
+      are in the \code{reproducibility} branch.
+  }
+}
+
+\section{Changes in version 0.99.13}{
+  \itemize{
+    \item The Download tab of the application offers the public example dataset
+      (4 cell lines, DNA and protein) of Mission Bio, with its source, licence
+      and checksum.
+  }
+}
+
+\section{Changes in version 0.99.12}{
+  \itemize{
+    \item The Download tab gives a reproducibility archive: every parameter and
+      seed of the session, the gates with their cells, the history of the steps,
+      the results per cell and a script, \code{reproduce.R}, that runs the
+      analysis again outside the application.
+  }
+}

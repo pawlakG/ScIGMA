@@ -221,10 +221,9 @@ compute_population_genotype_distribution <- function(
 #'   and the native shares of the clones are those of the cells that stay.
 #' @return A ggplot.
 #' @examples
-#' \dontrun{
-#' generate_multi_umap_dna_clones(scigma)
-#' generate_multi_umap_dna_clones(scigma, min_native_pct = 50, below_threshold = "remove")
-#' }
+#' obj <- example_scigma_object()
+#' generate_multi_umap_dna_clones(obj)
+#' generate_multi_umap_dna_clones(obj, min_native_pct = 50, below_threshold = "remove")
 #' @export
 generate_multi_umap_dna_clones <- function(
     obj,
@@ -351,10 +350,9 @@ genotype_umap_data <- function(obj, variant_id, use_compass = TRUE, show_origin 
 #'   the genotypes alone, as figures did before the origin was shown.
 #' @return A ggplot.
 #' @examples
-#' \dontrun{
-#' generate_multi_umap_dna_genotype(scigma, rownames(scigma$variants.filtered)[1])
-#' generate_multi_umap_dna_genotype(scigma, "chr17:7577581:A/G", show_origin = FALSE)
-#' }
+#' obj <- example_scigma_object()
+#' generate_multi_umap_dna_genotype(obj, rownames(obj$variants.filtered)[1])
+#' generate_multi_umap_dna_genotype(obj, "chr17:7577581:A/G", show_origin = FALSE)
 #' @export
 generate_multi_umap_dna_genotype <- function(
     obj,
@@ -433,10 +431,10 @@ clone_labels_with_missing <- function(clones, cells) {
 #'   (`use_compass = FALSE`).
 #' @return A ggplot.
 #' @examples
-#' \dontrun{
-#' generate_multi_barplot_clones_per_cluster(scigma)
-#' generate_multi_barplot_clones_per_cluster(scigma, min_native_pct = 50)
-#' }
+#' obj <- example_scigma_object()
+#' generate_multi_barplot_clones_per_cluster(obj)
+#' # Leave out the cells whose genotypes are mostly imputed by COMPASS
+#' generate_multi_barplot_clones_per_cluster(obj, min_native_pct = 50)
 #' @export
 generate_multi_barplot_clones_per_cluster <- function(
     obj,
@@ -603,10 +601,11 @@ genotype_from_key <- function(bars) {
 
 #' Generate Multiomics Barplot of DNA Variants vs Protein Clusters
 #'
-#' Stacked bars of the genotypes of the variants in each cluster. With
-#' `show_origin` each genotype is split by where it comes from (a lighter colour
-#' for a genotype that COMPASS imputed); the sum of the pieces of a genotype is
-#' its percentage without the split. The title gives the share of each origin.
+#' Stacked bars of the genotypes of the variants in each cluster, one panel per
+#' cluster on a shared y axis. With `show_origin` each genotype is split by where
+#' it comes from (a lighter colour for a genotype that COMPASS imputed); the sum
+#' of the pieces of a genotype is its percentage without the split. The title
+#' gives the share of each origin.
 #'
 #' @param obj A `ScIGMA_object` with protein clusters (`seurat_clusters`).
 #' @param variant_ids Ids of the variants (row names of the DNA assays).
@@ -619,9 +618,8 @@ genotype_from_key <- function(bars) {
 #' @param cells Barcodes to count, or `NULL` for all the cells of the clusters.
 #' @return A plotly figure.
 #' @examples
-#' \dontrun{
-#' generate_multi_barplot_variant_genotype(scigma, rownames(scigma$variants.filtered))
-#' }
+#' obj <- example_scigma_object()
+#' generate_multi_barplot_variant_genotype(obj, rownames(obj$variants.filtered))
 #' @export
 generate_multi_barplot_variant_genotype <- function(
     obj,
@@ -661,25 +659,15 @@ generate_multi_barplot_variant_genotype <- function(
 
     plot_df_joined <- bars |>
         dplyr::arrange(as.numeric(Cluster), Variant) |>
-        dplyr::mutate(
-            X_Axis_Label = paste0(
-                "<b>C",
-                Cluster,
-                "</b> | ",
-                Variant
-            ),
-            X_Axis_Label = factor(
-                X_Axis_Label,
-                levels = unique(X_Axis_Label)
-            )
-        ) |>
         tidyr::complete(
-            tidyr::nesting(X_Axis_Label, Cluster, Variant),
+            tidyr::nesting(Cluster, Variant),
             Key,
             fill = list(Percentage = 0, Count = 0)
         ) |>
-        dplyr::arrange(X_Axis_Label, Key) |>
+        dplyr::arrange(as.numeric(Cluster), Variant, Key) |>
         genotype_from_key()
+    cluster_order <- unique(as.character(plot_df_joined$Cluster))
+    variant_order <- unique(as.character(plot_df_joined$Variant))
 
     hover <- function(piece) {
         paste0(
@@ -697,51 +685,73 @@ generate_multi_barplot_variant_genotype <- function(
             ")"
         )
     }
-    # One trace per key, in the order of the legend: the pieces of a genotype are stacked together
-    p <- add_genotype_bar_traces(
-        plotly::plot_ly(height = 700),
-        plot_df_joined,
-        x = "X_Axis_Label",
-        hover = hover
-    )
-    p <- p |>
+    # One panel per cluster, side by side on a shared y axis, the cluster as the title of its panel; in
+    # each panel one trace per key, in the order of the legend, so that the pieces of a genotype are
+    # stacked together
+    panels <- lapply(cluster_order, function(cluster) {
+        piece <- plot_df_joined[as.character(plot_df_joined$Cluster) == cluster, , drop = FALSE]
+        piece$Variant <- factor(as.character(piece$Variant), levels = variant_order)
+        panel <- add_genotype_bar_traces(plotly::plot_ly(height = 700), piece, x = "Variant", hover = hover)
         plotly::layout(
-            barmode = "stack",
-            xaxis = c(
+            panel,
+            annotations = list(list(
+                x = 0.5, y = 1.02, xref = "paper", yref = "paper", xanchor = "center", yanchor = "bottom",
+                text = paste0("<b>Cluster ", cluster, "</b>"), showarrow = FALSE,
+                font = list(size = 13, color = "black", family = "Arial")
+            ))
+        )
+    })
+    p <- plotly::subplot(panels, nrows = 1, shareY = TRUE, margin = 0.012)
+    p <- plotly::layout(
+        p,
+        barmode = "stack",
+        yaxis = c(
+            list(title = "<b>Frequency (%)</b>", range = c(0, 105)),
+            genotype_prism_axis_style()
+        ),
+        legend = list(
+            title = list(
+                text = if (any(!is.na(plot_df_joined$Origin))) {
+                    "<b>Genotype | origin</b>"
+                } else {
+                    "<b>Genotype</b>"
+                }
+            )
+        ),
+        margin = list(b = 140, t = if (isTRUE(show_origin)) 100 else 60)
+    )
+    p <- plotly::plotly_build(p)
+    # The x axis of every panel: the variants in their order, the style of the other figures
+    for (k in seq_along(cluster_order)) {
+        axis <- if (k == 1L) "xaxis" else paste0("xaxis", k)
+        p$x$layout[[axis]] <- utils::modifyList(
+            p$x$layout[[axis]],
+            c(
                 list(
                     title = "",
                     tickangle = -45,
                     automargin = TRUE,
                     categoryorder = "array",
-                    categoryarray = levels(plot_df_joined$X_Axis_Label)
+                    categoryarray = variant_order
                 ),
                 genotype_prism_axis_style()
-            ),
-            yaxis = c(
-                list(title = "<b>Frequency (%)</b>", range = c(0, 105)),
-                genotype_prism_axis_style()
-            ),
-            legend = list(
-                title = list(
-                    text = if (any(!is.na(plot_df_joined$Origin))) {
-                        "<b>Genotype | origin</b>"
-                    } else {
-                        "<b>Genotype</b>"
-                    }
-                )
-            ),
-            margin = list(b = 140, t = 50)
+            )
         )
+    }
+    # One legend entry per key, which toggles that key in every panel
+    keys <- vapply(p$x$data, function(trace) trace$name, character(1))
+    for (i in seq_along(p$x$data)) {
+        p$x$data[[i]]$legendgroup <- keys[i]
+        p$x$data[[i]]$showlegend <- !duplicated(keys)[i]
+    }
     if (isTRUE(show_origin)) {
-        p <- plotly::layout(
-            p,
-            title = genotype_figure_title(genotype_source_caption(
-                obj,
-                use_compass = use_compass,
-                cells = names(clusters),
-                variants = variant_ids
-            ))
-        )
+        # The figure is built: the title goes into its layout directly
+        p$x$layout$title <- genotype_figure_title(genotype_source_caption(
+            obj,
+            use_compass = use_compass,
+            cells = names(clusters),
+            variants = variant_ids
+        ))
     }
     p <- plotly::config(p, displaylogo = FALSE)
 
@@ -764,9 +774,8 @@ generate_multi_barplot_variant_genotype <- function(
 #'   in the caption. `FALSE` draws one column per genotype, as before.
 #' @return A ggplot.
 #' @examples
-#' \dontrun{
-#' generate_multi_barplot_gating_genotype(scigma, rownames(scigma$variants.filtered))
-#' }
+#' obj <- example_scigma_object()
+#' generate_multi_barplot_gating_genotype(obj, rownames(obj$variants.filtered))
 #' @export
 generate_multi_barplot_gating_genotype <- function(
     obj,
@@ -864,10 +873,9 @@ generate_multi_barplot_gating_genotype <- function(
 #'   (`use_compass = FALSE`).
 #' @return A ggplot.
 #' @examples
-#' \dontrun{
-#' generate_multi_barplot_clones_per_gate(scigma)
-#' generate_multi_barplot_clones_per_gate(scigma, min_native_pct = 50)
-#' }
+#' obj <- example_scigma_object()
+#' generate_multi_barplot_clones_per_gate(obj)
+#' generate_multi_barplot_clones_per_gate(obj, min_native_pct = 50)
 #' @export
 generate_multi_barplot_clones_per_gate <- function(
     obj,

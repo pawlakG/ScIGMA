@@ -11,9 +11,9 @@ run_protein_clustering(obj, resolution = 0.8, seed = NULL)
 
 \item{resolution}{Numeric. Resolution parameter for FindClusters (modularity optimization). Default is 0.8.}
 
-\item{seed}{Integer or `NULL`. Seed of the Louvain optimisation. `NULL` uses
-`getOption("ScIGMA.seed")` and otherwise the default seed, 42. The seed is
-recorded in `obj$seed_log`.}
+\item{seed}{Integer or \code{NULL}. Seed of the Louvain optimisation. \code{NULL} uses
+\code{getOption("ScIGMA.seed")} and otherwise the default seed, 42. The seed is
+recorded in \code{obj$seed_log}.}
 }
 \value{
 The mutated ScIGMA_object with assigned seurat_clusters.
@@ -22,5 +22,9 @@ The mutated ScIGMA_object with assigned seurat_clusters.
 Headless wrapper for Seurat-based unsupervised clustering on protein data.
 }
 \examples{
-x <- 1
+example_file <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA")
+obj <- read_tapestri_h5(example_file, sample_name = "example")
+obj <- run_protein_pca(obj, norm_method = "CLR", seed = 42)
+obj <- run_protein_clustering(obj, resolution = 0.2, seed = 42)
+table(obj$seurat_object$seurat_clusters)
 }

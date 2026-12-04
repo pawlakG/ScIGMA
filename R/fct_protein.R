@@ -1,13 +1,18 @@
 #' Protein matrix normalization
 #'
 #' Normalizes the protein matrix within a `ScIGMA_object` using the
-#' centered log-ratio (CLR) transform, inspired by the analogous function
-#' in the optima package.
+#' centered log-ratio (CLR) transform of the counts of each cell plus one.
+#' Adapted from `normalizeProtein()` of the optima package (Pei, Griffard et
+#' al., Bioinformatics 2023, doi:10.1093/bioinformatics/btad611; MIT licence,
+#' see the file COPYRIGHTS): the same CLR call; ScIGMA then shifts each marker
+#' to non-negative values.
 #'
 #' @param obj A `ScIGMA_object` (R6).
 #' @import compositions
-#' @return The input `ScIGMA_object` with `protein.mtx` normalized and
-#'  `protein.normalize.method` set to "normalized".
+#' @return The `ScIGMA_object`, with the normalized counts in the assay
+#'   `normalized` of the `proteins` experiment and the method,
+#'   `"CLR normalized"`, in
+#'   `S4Vectors::metadata(obj$mae)$protein_normalize_method`.
 #' @keywords ScIGMA protein normalization
 #' @noRd
 #' @examples
@@ -41,10 +46,15 @@ normalize_protein_clr <- function(obj) {
 #'   mixture-model initialisation). `NULL` uses `getOption("ScIGMA.seed")` and
 #'   otherwise the default seed, 42. The seed is recorded in `obj$seed_log`.
 #'
-#' @return The input `ScIGMA_object` with `protein.mtx` normalized and
-#'  `protein.normalize.method` set to "NSP normalized".
+#' @return The `ScIGMA_object`, with the normalized counts in the assay
+#'   `normalized` of the `proteins` experiment and the method,
+#'   `"NSP normalized"`, in
+#'   `S4Vectors::metadata(obj$mae)$protein_normalize_method`.
 #' @examples
-#' x <- 1
+#' example_file <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA")
+#' obj <- read_tapestri_h5(example_file, sample_name = "example")
+#' obj <- normalize_protein_nsp(obj, seed = 42)
+#' SummarizedExperiment::assayNames(obj$mae[["proteins"]])
 #' @export
 normalize_protein_nsp <- function(obj, seed = NULL) {
     seed <- scigma_seed(seed)
@@ -80,10 +90,15 @@ normalize_protein_nsp <- function(obj, seed = NULL) {
 #' @param obj A `ScIGMA_object` (R6).
 #' @param cofactor Numeric. The cofactor for asinh transformation.
 #'
-#' @return The input `ScIGMA_object` with `protein.mtx` normalized and
-#'  `protein.normalize.method` set to "asinh normalized".
+#' @return The `ScIGMA_object`, with the normalized counts in the assay
+#'   `normalized` of the `proteins` experiment and the method,
+#'   `"asinh normalized"`, in
+#'   `S4Vectors::metadata(obj$mae)$protein_normalize_method`.
 #' @examples
-#' x <- 1
+#' example_file <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA")
+#' obj <- read_tapestri_h5(example_file, sample_name = "example")
+#' obj <- normalize_protein_asinh(obj, cofactor = 5)
+#' SummarizedExperiment::assayNames(obj$mae[["proteins"]])
 #' @export
 normalize_protein_asinh <- function(obj, cofactor = 5) {
     counts <- SummarizedExperiment::assay(obj$mae[["proteins"]], "counts")
@@ -99,16 +114,19 @@ normalize_protein_asinh <- function(obj, cofactor = 5) {
 
 #' Render ridge plot with ggplot2 and plotly
 #' @noRd
-render_protein_ridge_plot <- function(obj) {
-    # We extract the CLR assay if it exists, otherwise fallback to counts
-    # assay_to_use <- ifelse("clr" %in% SummarizedExperiment::assayNames(obj$mae[["proteins"]]), "clr", "counts")
+render_protein_ridge_plot <- function(obj, markers = NULL) {
+    # The normalized abundance when a normalization has run, the read counts otherwise
     assay_to_use <- ifelse("normalized" %in% SummarizedExperiment::assayNames(obj$mae[["proteins"]]),
         "normalized", "counts"
     )
+    abundance <- SummarizedExperiment::assay(obj$mae[["proteins"]], assay_to_use)
+    markers <- ridge_plot_markers(rownames(abundance), markers)
 
-    tmp_data <- t(SummarizedExperiment::assay(obj$mae[["proteins"]], assay_to_use)) |>
+    tmp_data <- t(as.matrix(abundance[markers, , drop = FALSE])) |>
         dplyr::as_tibble() |>
-        tidyr::pivot_longer(dplyr::everything())
+        tidyr::pivot_longer(dplyr::everything()) |>
+        # The first marker of the selection at the top
+        dplyr::mutate(name = factor(name, levels = rev(markers)))
 
     tmp_plot <- tmp_data |>
         ggplot2::ggplot(ggplot2::aes(x = value, y = name, fill = name)) +
@@ -116,7 +134,37 @@ render_protein_ridge_plot <- function(obj) {
         ggridges::theme_ridges() +
         ggplot2::theme(legend.position = "none")
 
-    plotly::ggplotly(tmp_plot)
+    plotly::ggplotly(tmp_plot, height = ridge_plot_height(length(markers)))
+}
+
+#' Markers of the ridge plot
+#'
+#' With many antibodies (45 in some panels) one ridge per marker is hard to read:
+#' the plot shows a selection, by default the first `max_markers` of the panel.
+#'
+#' @param available Names of the markers of the object, in their order.
+#' @param markers Markers asked for, or `NULL` for the default.
+#' @param max_markers Number of markers of the default selection.
+#' @return The markers to draw, in the order asked for.
+#' @noRd
+ridge_plot_markers <- function(available, markers = NULL, max_markers = 20L) {
+    if (is.null(markers) || length(markers) == 0L) {
+        return(utils::head(available, max_markers))
+    }
+    unknown <- setdiff(markers, available)
+    if (length(unknown) > 0L) {
+        stop("Unknown protein markers: ", paste(unknown, collapse = ", "), call. = FALSE)
+    }
+    unique(markers)
+}
+
+#' Height of the ridge plot, in pixels, for a number of markers
+#'
+#' @param n_markers Number of markers drawn.
+#' @return An integer: 30 pixels per marker plus the margins, at least 400.
+#' @noRd
+ridge_plot_height <- function(n_markers) {
+    as.integer(max(400L, 30L * n_markers + 120L))
 }
 
 #' @noRd
@@ -156,10 +204,16 @@ plot_protein_barplot <- function(obj, title = "Protein Percentage Distribution")
 #' @param min_bg_counts Minimum number of background counts to include an empty droplet.
 #' @param max_bg_counts Maximum number of background counts to include an empty droplet.
 #'
-#' @return The input `ScIGMA_object` with `protein.mtx` normalized and
-#'  `protein.normalize.method` set to "DSB normalized".
+#' @return The `ScIGMA_object`, with the normalized counts in the assay
+#'   `normalized` of the `proteins` experiment and the method,
+#'   `"DSB normalized"`, in
+#'   `S4Vectors::metadata(obj$mae)$protein_normalize_method`.
 #' @examples
-#' x <- 1
+#' example_file <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA")
+#' obj <- read_tapestri_h5(example_file, sample_name = "example")
+#' # The empty droplets of the file are the background
+#' obj <- normalize_protein_dsb(obj, min_bg_counts = 10, max_bg_counts = 500)
+#' SummarizedExperiment::assayNames(obj$mae[["proteins"]])
 #' @export
 normalize_protein_dsb <- function(obj, min_bg_counts = 10, max_bg_counts = 500) {
     cells_mtx <- SummarizedExperiment::assay(obj$mae[["proteins"]], "counts")
@@ -278,7 +332,11 @@ compute_umap_metrics <- function(high_dim_mat, low_dim_mat, k = 15, sample_size 
 #'   recorded in `obj$seed_log`.
 #' @return The mutated ScIGMA_object with assigned seurat_clusters.
 #' @examples
-#' x <- 1
+#' example_file <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA")
+#' obj <- read_tapestri_h5(example_file, sample_name = "example")
+#' obj <- run_protein_pca(obj, norm_method = "CLR", seed = 42)
+#' obj <- run_protein_clustering(obj, resolution = 0.2, seed = 42)
+#' table(obj$seurat_object$seurat_clusters)
 #' @export
 run_protein_clustering <- function(obj, resolution = 0.8, seed = NULL) {
     if (is.null(obj$seurat_object)) {
@@ -308,15 +366,22 @@ run_protein_clustering <- function(obj, resolution = 0.8, seed = NULL) {
 #' Generate Protein Abundance Ridge Plot
 #'
 #' @description
-#' API function to generate the protein ridge plot outside the Shiny context.
+#' The distribution over the cells of the abundance of each marker (normalized
+#' once a normalization has run, read counts before), one ridge per marker. With
+#' many antibodies, choose the markers to draw: by default the first 20 of the
+#' panel are drawn, and the height of the figure grows with their number.
 #'
-#' @param obj A ScIGMA_data object.
+#' @param obj A `ScIGMA_object` with a `proteins` experiment.
+#' @param markers Character vector of markers to draw, in the order wanted (the
+#'   first at the top), or `NULL` for the first 20 markers of the panel.
 #' @return An interactive Plotly object.
 #' @examples
-#' x <- 1
+#' obj <- example_scigma_object()
+#' generate_protein_ridgeplot(obj)
+#' generate_protein_ridgeplot(obj, markers = c("CD34", "CD19", "CD33"))
 #' @export
-generate_protein_ridgeplot <- function(obj) {
-    render_protein_ridge_plot(obj)
+generate_protein_ridgeplot <- function(obj, markers = NULL) {
+    render_protein_ridge_plot(obj, markers = markers)
 }
 
 #' Name of the protein assay shown in the heatmap
@@ -442,10 +507,9 @@ protein_heatmap_legend_ticks <- function(limit) {
 #'
 #' @return A `ComplexHeatmap::Heatmap`; draw it with `ComplexHeatmap::draw()`.
 #' @examples
-#' \dontrun{
-#' ht <- generate_protein_heatmap(scigma, mode = "clones")
+#' obj <- example_scigma_object()
+#' ht <- generate_protein_heatmap(obj, mode = "clones")
 #' ComplexHeatmap::draw(ht)
-#' }
 #' @export
 generate_protein_heatmap <- function(
     obj,
@@ -653,13 +717,20 @@ generate_protein_heatmap <- function(
 #' Generate Protein Barplot
 #'
 #' @description
-#' API function to generate the protein distribution barplot outside the Shiny context.
+#' The share of each antibody in all the antibody reads of the cells, in percent:
+#' the read count of the antibody summed over the cells, divided by the read
+#' counts of all the antibodies summed over the cells. It uses the raw read counts
+#' (assay `counts`), whatever the normalization, and every cell of the object. The
+#' shares are rounded to 0.001 percent, so a rare antibody can show 0 while some
+#' cells have a normalized abundance above 0 (see
+#' [generate_protein_ridgeplot()]).
 #'
-#' @param obj A ScIGMA_data object.
+#' @param obj A `ScIGMA_object` with a `proteins` experiment.
 #' @param title The plot title.
 #' @return An interactive Plotly object.
 #' @examples
-#' x <- 1
+#' obj <- example_scigma_object()
+#' generate_protein_barplot(obj)
 #' @export
 generate_protein_barplot <- function(obj, title = "Protein Percentage Distribution") {
     plot_protein_barplot(obj, title = title)
@@ -690,9 +761,8 @@ generate_protein_barplot <- function(obj, title = "Protein Percentage Distributi
 #'   with their number in the legend; `"remove"` leaves them out.
 #' @return An interactive Plotly object.
 #' @examples
-#' \dontrun{
-#' generate_protein_biplot(scigma, "CD19", "CD33", color_genotype = c("clone_01", "clone_02"))
-#' }
+#' obj <- example_scigma_object()
+#' generate_protein_biplot(obj, "CD19", "CD33", color_genotype = c("clone_01", "clone_02"))
 #' @export
 generate_protein_biplot <- function(
     obj, 
@@ -884,9 +954,15 @@ generate_protein_biplot <- function(
     return(p)
 }
 #' Generate Global Protein UMAP
-#' @return See function documentation for details.
+#'
+#' @description
+#' The UMAP of the protein experiment, one point per cell, in one colour.
+#'
+#' @param obj A `ScIGMA_object` (R6) with a protein UMAP (`obj$seurat_object`).
+#' @return A ggplot. An error is raised when the UMAP was not computed.
 #' @examples
-#' x <- 1
+#' obj <- example_scigma_object()
+#' generate_protein_umap(obj)
 #' @export
 generate_protein_umap <- function(obj) {
     if (is.null(obj$seurat_object) || is.null(obj$seurat_object@reductions$umap)) {
@@ -918,9 +994,8 @@ generate_protein_umap <- function(obj) {
 #'   as the protein heatmap); `Inf` keeps the whole range of the z-scores.
 #' @return A ggplot.
 #' @examples
-#' \dontrun{
-#' generate_protein_umap_markers(scigma, c("CD19", "CD33"))
-#' }
+#' obj <- example_scigma_object()
+#' generate_protein_umap_markers(obj, c("CD19", "CD33"))
 #' @export
 generate_protein_umap_markers <- function(obj, markers, clip = 3) {
     if (is.null(obj$seurat_object) || is.null(obj$seurat_object@reductions$umap)) stop("UMAP not computed.")
@@ -957,9 +1032,18 @@ generate_protein_umap_markers <- function(obj, markers, clip = 3) {
 }
 
 #' Generate Protein UMAP with Gating
-#' @return See function documentation for details.
+#'
+#' @description
+#' The UMAP of the protein experiment, coloured by the manual gate of each cell;
+#' a cell that is in no gate is "Ungated" and, when gates overlap, the last gate wins.
+#'
+#' @param obj A `ScIGMA_object` (R6) with a protein UMAP and gates
+#'   (`obj$seurat_object` and `obj$protein_gates`, a named list of barcodes).
+#' @return A ggplot. An error is raised when the UMAP was not computed or when
+#'   the object has no gate.
 #' @examples
-#' x <- 1
+#' obj <- example_scigma_object()
+#' generate_protein_umap_gating(obj)
 #' @export
 generate_protein_umap_gating <- function(obj) {
     if (is.null(obj$seurat_object) || is.null(obj$seurat_object@reductions$umap)) stop("UMAP not computed.")
@@ -985,9 +1069,18 @@ generate_protein_umap_gating <- function(obj) {
 }
 
 #' Generate Protein UMAP with Unsupervised Clustering
-#' @return See function documentation for details.
+#'
+#' @description
+#' The UMAP of the protein experiment, coloured by the cluster of each cell
+#' (`seurat_clusters`, see [run_protein_clustering()]).
+#'
+#' @param obj A `ScIGMA_object` (R6) with a protein UMAP and a clustering of its
+#'   Seurat object.
+#' @return A ggplot. An error is raised when the UMAP or the clustering was not
+#'   computed.
 #' @examples
-#' x <- 1
+#' obj <- example_scigma_object()
+#' generate_protein_umap_clustering(obj)
 #' @export
 generate_protein_umap_clustering <- function(obj) {
     if (is.null(obj$seurat_object) || is.null(obj$seurat_object@reductions$umap)) stop("UMAP not computed.")

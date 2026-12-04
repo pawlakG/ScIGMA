@@ -6,12 +6,19 @@
 \usage{
 generate_protein_umap_gating(obj)
 }
+\arguments{
+\item{obj}{A \code{ScIGMA_object} (R6) with a protein UMAP and gates
+(\code{obj$seurat_object} and \code{obj$protein_gates}, a named list of barcodes).}
+}
 \value{
-See function documentation for details.
+A ggplot. An error is raised when the UMAP was not computed or when
+the object has no gate.
 }
 \description{
-Generate Protein UMAP with Gating
+The UMAP of the protein experiment, coloured by the manual gate of each cell;
+a cell that is in no gate is "Ungated" and, when gates overlap, the last gate wins.
 }
 \examples{
-x <- 1
+obj <- example_scigma_object()
+generate_protein_umap_gating(obj)
 }

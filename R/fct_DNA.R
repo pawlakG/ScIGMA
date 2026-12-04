@@ -7,6 +7,11 @@
 #' values in the subscript are ignored, as for the delayed matrices this code
 #' used to run on.
 #'
+#' The rule (thresholds, their defaults and the masking to 3) is adapted from
+#' `filterVariant()` of the optima package (Pei, Griffard et al., Bioinformatics
+#' 2023, doi:10.1093/bioinformatics/btad611; MIT licence, see the file
+#' COPYRIGHTS).
+#'
 #' @param dp,gq,vaf,gt Matrices of the same dimensions (depth, genotype quality,
 #'   variant allele frequency in percent, genotype 0/1/2/3).
 #' @param min.dp,min.gq,vaf.ref,vaf.hom,vaf.het Thresholds.
@@ -32,6 +37,29 @@ mask_variant_calls <- function(
     gt[!keep_mask] <- 3L
     vaf[gt == 3L] <- -1
     list(gt = gt, vaf = vaf)
+}
+
+#' Default thresholds of the variant filters
+#'
+#' The one place where the defaults of the filters are set: the filter panel of
+#' the application and the defaults of `filter_annotate_variants()` and
+#' `filter_variant_ScIGMA_mae()` are these values (a test checks it). They are
+#' the thresholds of the reproducibility pipeline of the manuscript, with which
+#' the published figures and the validations were made.
+#'
+#' @return A named list: `min_dp`, `min_gq`, `vaf_ref`, `vaf_hom`, `vaf_het`
+#'   (percent), `min_cell_pt` and `min_mut_cell_pt` (percent).
+#' @noRd
+scigma_filter_defaults <- function() {
+    list(
+        min_dp = 10,
+        min_gq = 30,
+        vaf_ref = 5,
+        vaf_hom = 95,
+        vaf_het = 30,
+        min_cell_pt = 10,
+        min_mut_cell_pt = 10
+    )
 }
 
 #' Number of cells read per block when filtering
@@ -61,6 +89,10 @@ resolve_filter_block_cells <- function(block_cells, num_variants) {
     max(128L, as.integer(cells %/% 64L) * 64L)
 }
 
+# Adapted from `filterVariant()` of the optima package (Pei, Griffard et al., Bioinformatics 2023,
+# doi:10.1093/bioinformatics/btad611; MIT licence, see the file COPYRIGHTS): the arguments, their defaults,
+# the call masking (mask_variant_calls()) and the prevalence filters of the variants and of the cells. ScIGMA
+# reads the HDF5-backed matrices by blocks of cells and adds the pre-selection of variants.
 #' @importFrom SummarizedExperiment assay assay<-
 #' @importFrom DelayedMatrixStats rowSums2 colSums2
 #' @importFrom DelayedArray realize
@@ -70,9 +102,9 @@ filter_variant_ScIGMA_mae <- function(
     min.gq = 30,
     vaf.ref = 5,
     vaf.hom = 95,
-    vaf.het = 35,
-    min.cell.pt = 50,
-    min.mut.cell.pt = 1,
+    vaf.het = 30,
+    min.cell.pt = 10,
+    min.mut.cell.pt = 10,
     block_cells = NULL,
     variants = NULL,
     keep_selected = FALSE

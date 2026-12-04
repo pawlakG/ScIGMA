@@ -1,6 +1,6 @@
 # ScIGMA <img src="inst/app/www/logo_hex.png" align="right" width="150"/>
 
-![Version](https://img.shields.io/badge/version-0.99.13-blue)
+![Version](https://img.shields.io/badge/version-0.99.15-blue)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.18679583.svg)](https://zenodo.org/records/20818440)
 
@@ -27,11 +27,19 @@ ScIGMA (Single-cell Integrated Genomic & Multi-omics Analyzer) is an advanced R-
 - **Automated Variant Annotation**: Integrated RESTful communication with the Ensembl Variant Effect Predictor (VEP) API to stratify biological consequences and map pathogenic status via ClinVar.
 - **Proteogenomic Dimensionality Reduction**: Utilizes UMAP algorithms for protein space mapping and cross-projects inferred phylogenetic clones directly onto immunophenotypic spatial coordinates.
 
+### Related tools
+ScIGMA builds on earlier tools for Tapestri single-cell DNA and protein data:
+[mosaic](https://github.com/MissionBio/mosaic) (Mission Bio, Python);
+optima (R; Pei *et al.*, Bioinformatics 2023, [doi:10.1093/bioinformatics/btad611](https://doi.org/10.1093/bioinformatics/btad611)), from which the reading of the file, the filters of the genotype calls and the CLR normalization are adapted (see `inst/COPYRIGHTS`);
+scafari (R/Shiny; Wind *et al.*, Bioinformatics 2025, [doi:10.1093/bioinformatics/btaf477](https://doi.org/10.1093/bioinformatics/btaf477));
+[scDNA](https://github.com/bowmanr/scDNA) (R);
+and Tapestri Insights (Mission Bio's graphical software).
+
 ---
 
 ## Installation
 
-ScIGMA is distributed as a self-contained R package containing a native C++ backend (COMPASS). Installation requires **R version >= 4.6.0** (ScIGMA was validated with Bioconductor 3.23, which needs R 4.6; the locked environment was built with R 4.6.0). Since 2026-11-25 the default Bioconductor release for R 4.6 is 3.24, which was not tested with ScIGMA: on a machine without Bioconductor, use the installation script below, which keeps 3.23.
+ScIGMA is distributed as a self-contained R package containing a native C++ backend (COMPASS). Installation requires **R version >= 4.6.0** (ScIGMA was validated with Bioconductor 3.23, which needs R 4.6; the locked environment was built with R 4.6.0). Since 2026-11-25 the default Bioconductor release for R 4.6 is 3.24, which was not tested with ScIGMA: on a machine without Bioconductor, use the installation script described below, which keeps 3.23.
 
 ### System Dependencies
 
@@ -43,7 +51,14 @@ Before installing the package, ensure your machine has the necessary compiler to
 
 ### Package Installation
 
-Install ScIGMA via the `remotes` package, which will automatically fetch dependencies from CRAN and Bioconductor before compiling the C++ binaries locally for your specific CPU architecture.
+Once ScIGMA is accepted into Bioconductor, install it with `BiocManager`:
+
+```r
+if (!requireNamespace("BiocManager", quietly = TRUE)) install.packages("BiocManager")
+BiocManager::install("ScIGMA")
+```
+
+Until then, or to use the development version, install it from GitHub with the `remotes` package, which fetches the dependencies from CRAN and Bioconductor before compiling the C++ code locally for your CPU architecture:
 
 ```r
 # Install the remotes package if missing
@@ -53,29 +68,27 @@ if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes")
 remotes::install_github("pawlakG/ScIGMA", dependencies = TRUE)
 ```
 
-*(Alternatively, you can install from a local source tarball: `remotes::install_local("ScIGMA_0.99.13.tar.gz", dependencies = TRUE)`)*
+*(Alternatively, from a local source tarball: `remotes::install_local("ScIGMA_0.99.15.tar.gz", dependencies = TRUE)`)*
 
-#### Installation script (Windows, macOS, Linux; recommended with a source tarball)
+#### Keeping Bioconductor 3.23 (source tarball; Windows, macOS, Linux)
 
-[`install_ScIGMA.R`](install_ScIGMA.R) checks the R version (and, on Windows, the presence of Rtools45), points the
-repositories at CRAN and Bioconductor 3.23, installs the dependencies from there (binary packages on Windows and
-macOS), compiles ScIGMA and checks in a new R process that the package and its C++ code load. Put the script and the
-tarball in the same folder, then, from a terminal in that folder:
+[`install_ScIGMA.R`](https://github.com/pawlakG/ScIGMA/blob/reproducibility/install_ScIGMA.R), kept in the
+[`reproducibility` branch](https://github.com/pawlakG/ScIGMA/tree/reproducibility) of this repository, installs ScIGMA from
+its source tarball with the Bioconductor release it was validated with: it checks the R version (and, on Windows, the
+presence of Rtools45), points the repositories at CRAN and Bioconductor 3.23, installs the missing dependencies from there
+(binary packages on Windows and macOS), compiles ScIGMA and checks in a new R process that the package and its C++ code
+load. Put the script and the tarball in the same folder, then, from a terminal in that folder:
 
 ```bash
 Rscript install_ScIGMA.R ScIGMA_<version>.tar.gz
 ```
 
-CRAN packages are taken at their current version. On 2026-12-01, 55 of the 231 packages of the locked environment had a
-newer version on CRAN or Bioconductor 3.23, among them Seurat 5.5.0 -> 6.0.1, golem 0.5.1 -> 1.0.1 and shiny 1.14.0 ->
-1.15.0; with these versions (macOS), the whole test suite passes (2,530 expectations) and the reproducibility archive of an
-analysis of the 4-cell-lines dataset is reproduced with 100 % identical clones, clusters and UMAP. Windows was not tested.
-
-Add `--lib=<folder>` to install into a given library instead of the default one, and `--dry-run=TRUE` to only list
-the missing dependencies. On a machine without any of them the first installation is long: ScIGMA needs 234 packages
-besides those shipped with R (Seurat, Bioconductor), including the two Ensembl annotation packages
-(`EnsDb.Hsapiens.v75` and `v86`, 75 MB each). Then start the application with `library(ScIGMA); run_app()`; the
-*Download* tab offers the example dataset to try it on.
+Add `--lib=<folder>` to install into a given library and `--dry-run=TRUE` to only list the missing dependencies. ScIGMA
+needs 234 packages besides those shipped with R, including the two Ensembl annotation packages (`EnsDb.Hsapiens.v75` and
+`v86`, 75 MB each), so the first installation is long. CRAN packages are taken at their current version: on 2026-12-01
+the whole test suite passed with 55 packages newer than those of the validated environment (macOS). On Windows, the
+package installs, compiles, loads and passes its tests on the win-builder service (R 4.6.2); the graphical interface and
+the background COMPASS job were not tested there.
 
 If the installation stops on Windows:
 
@@ -95,10 +108,33 @@ library(ScIGMA)
 ScIGMA::run_app()
 ```
 
+### Using ScIGMA from R
+
+The steps that the application runs are also functions, so that an analysis can be scripted. The vignette
+(`vignette("ScIGMA")`) runs them on the small example dataset that ships with the package:
+
+```r
+library(ScIGMA)
+example_file <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA")
+vep_file <- system.file("extdata", "ScIGMA_example_vep.rds", package = "ScIGMA")
+
+obj <- read_tapestri_h5(example_file, sample_name = "example")
+obj <- filter_annotate_variants(obj, min_cell_pt = 50, min_mut_cell_pt = 1, annotation = readRDS(vep_file))
+obj <- select_variants(obj, c(
+    "TP53:chr17:7577581:A/G", "TP53:chr17:7578176:C/T",
+    "TP53:chr17:7578211:C/T", "TP53:chr17:7578523:T/TG"
+))
+obj <- run_compass_inference(obj, chains = 1L, chain_length = 300L, seed = 42L)
+obj <- run_protein_pca(obj, norm_method = "NSP", seed = 42)
+obj <- run_protein_umap(obj, seed = 42)
+obj <- run_protein_clustering(obj, resolution = 0.2, seed = 42)
+generate_multi_umap_dna_clones(obj)
+```
+
 ### Protocol Overview
 
-1. **Upload**: Load raw `.h5` assay matrices containing DNA variants and corresponding protein expression data.
-2. **Pre-processing**: Define strict filtering parameters (e.g., minimum depth, VAF thresholds) to clean the mutational matrices.
+1. **Upload**: Load raw `.h5` assay matrices containing DNA variants and corresponding protein expression data. ScIGMA does not call variants: it reads the genotype calls of the Tapestri pipeline that the file holds.
+2. **Pre-processing**: Define strict filtering parameters (e.g., minimum depth, VAF thresholds) to clean the genotype matrices.
 3. **Inference**: Execute the COMPASS MCMC algorithms to impute missing genotypes and extract the clonal tree.
 4. **Annotation**: Trigger the API module to functionally annotate selected variants against Ensembl and ClinVar.
 5. **Integration**: Reduce protein dimensions, define phenotypic subpopulations, and compute the mathematical intersection between genomic clones and protein profiles.
@@ -130,7 +166,7 @@ Directly map underlying DNA clonal architecture onto protein-defined cellular sp
 
 ## Reproducibility & Tutorial
 
-To ensure strict computational reproducibility of the manuscript figures and evaluate the method's performance, an independent `reproducibility/` module is provided within this repository.
+To ensure strict computational reproducibility of the manuscript figures and evaluate the method's performance, an independent `reproducibility/` module is provided in the [`reproducibility` branch](https://github.com/pawlakG/ScIGMA/tree/reproducibility) of this repository (it is not part of the R package).
 
 ### 1. Download the Test Dataset
 The standardized multi-omics dataset (57.7 MB) required for execution is hosted externally on Zenodo. It is licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). 
@@ -144,7 +180,7 @@ Or download it manually from your browser: [Download Test Dataset (Zenodo)](http
 The *Download* tab of the application also offers this file (card "Example dataset"), before any data is loaded. The link comes from `example_dataset` in `inst/golem-config.yml`; the MD5 of the file is `d6bd55f5e4daea847f7787d9c56189b3`.
 
 ### 2. Execution Instructions (Programmatic Reproducibility)
-1. Clone this repository and navigate to the `reproducibility/` directory.
+1. Clone the `reproducibility` branch (`git clone --branch reproducibility https://github.com/pawlakG/ScIGMA.git`) and navigate to its `reproducibility/` directory.
 2. The analytical pipeline is powered by `targets`. It is configured to run the full analysis and generate all figures.
 3. Run the following R commands in your console:
    ```r
@@ -159,7 +195,7 @@ If you prefer to manually explore the test dataset using the ScIGMA graphical us
 3. In the "Load and process" panel, select the downloaded `.h5` file and choose "DNA & protein" as the data type.
 4. Click **Load file**. Once loaded, use the Preprocess controls to set your desired DNA filtering thresholds (e.g., Min DP=10, Min GQ=30).
 5. Click **Filter Cells and DNA variants** to begin the interactive analysis.
-6. Navigate through the *DNA* and *Protein* tabs to explore mutations, run the COMPASS algorithm, normalize protein data, and discover multi-omics interactions.
+6. Navigate through the *DNA* and *Protein* tabs to explore variants, run the COMPASS algorithm, normalize protein data, and discover multi-omics interactions.
 
 ### 4. Random seeds
 

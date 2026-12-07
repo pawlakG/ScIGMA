@@ -46,7 +46,7 @@ normalize_chrom <- function(chrom) {
 #' @noRd
 chrom_rank <- function(chrom) {
     chrom <- normalize_chrom(chrom)
-    standard <- c(as.character(1:22), "X", "Y", "MT")
+    standard <- c(as.character(seq_len(22)), "X", "Y", "MT")
     rank <- match(chrom, standard)
     other <- is.na(rank)
     rank[other] <- length(standard) +
@@ -157,7 +157,8 @@ resolve_amplicon_genes <- function(amplicons, build = NULL, genes_gr = NULL) {
             end = as.numeric(amplicons$end_pos)
         )
     )
-    overlaps <- suppressWarnings(findOverlaps(query, genes_gr))
+    # Amplicons on sequences absent from the genes (or the reverse) are expected
+    overlaps <- muffle_conditions(findOverlaps(query, genes_gr), warnings = "combined objects")
     q_hit <- queryHits(overlaps)
     g_hit <- subjectHits(overlaps)
 

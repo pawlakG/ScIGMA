@@ -1,6 +1,60 @@
 \name{ScIGMANews}
 \title{ScIGMA News}
 
+\section{Changes in version 0.99.18}{
+  \itemize{
+    \item An h5 file that the user may not write (read-only permissions,
+      shared or protected storage) is loaded: the reader opened the file in
+      read-write mode to check which datasets it holds, and the loading
+      stopped with "HDF5. File accessibility. Unable to open file". The file
+      is now opened read-only, and loading never modifies it.
+  }
+}
+
+\section{Changes in version 0.99.17}{
+  \itemize{
+    \item COMPASS no longer prints from its parallel chains: each chain keeps
+      its messages, and the R session prints them once the chains have ended.
+      Printing through R from the OpenMP threads could deadlock the session on
+      Linux (found under R-devel, where the tests of R CMD check hung). The
+      trees and clones do not change.
+    \item The warning "NaNs produced" that the loess fit of the Seurat
+      variable-feature step gives under R 4.7 is dropped with the other
+      warnings of that fit; a "NaNs produced" from any other call is still
+      shown.
+    \item The Description field of the DESCRIPTION file says what the package
+      does.
+  }
+}
+
+\section{Changes in version 0.99.16}{
+  \itemize{
+    \item The code copied from other projects is credited: the C++ sampler is
+      copied from COMPASS (Sollier et al. 2023; commit 8238988 of
+      cbg-ethz/COMPASS, GPL-3) and the classes \code{NSP} and
+      \code{ExpressionProfile} are translated from the Mission Bio package
+      missionbio.demultiplex 6.8.0. The file COPYRIGHTS gives the source, the
+      licence and the changes; each copied file names its origin; the authors
+      of COMPASS and Mission Bio are listed in Authors@R; the About tab, the
+      vignette and the README credit them.
+    \item The README says which part of the code was written with the
+      assistance of an AI coding tool.
+    \item The help of the mutation threshold of the variant filters and
+      \code{?filter_annotate_variants} say that, with the default of 10
+      percent, a subclone smaller than 10 percent of the cells is not seen,
+      and how to look for rare subclones.
+    \item Unexpected warnings are no longer hidden: the warnings and messages
+      that ScIGMA expects (number parsing, k-means convergence, plotly
+      selection before the plot is drawn...) are dropped one by one, whatever
+      the language of the session, and any other warning is shown.
+    \item Rcpp >= 1.1.1-1.1 is required: Rcpp 1.1.1 does not build with R 4.6.
+      Rcpp 1.1.2 was tested.
+    \item Coding practice (BiocCheck): no more \code{<<-}, \code{1:n} or
+      redundant condition text; the NSP code is indented like the rest of the
+      package.
+  }
+}
+
 \section{Changes in version 0.99.15}{
   \itemize{
     \item The heterozygous allele frequency threshold of the variant filters is

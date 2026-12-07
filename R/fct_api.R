@@ -6,13 +6,12 @@
 #' @param message Character. What happened.
 #' @noRd
 scigma_vep_error <- function(message) {
-    stop(structure(
-        class = c("scigma_vep_unavailable", "error", "condition"),
-        list(
-            message = paste0("Ensembl VEP request failed: ", message),
-            call = NULL
-        )
-    ))
+    condition <- errorCondition(
+        sprintf("Ensembl VEP request failed: %s", message),
+        class = "scigma_vep_unavailable",
+        call = NULL
+    )
+    stop(condition)
 }
 
 #' POST one batch of HGVS notations to the Ensembl VEP REST service
@@ -305,7 +304,10 @@ unannotated_variant_rowdata <- function(rowdata) {
 #'   have a call, and percentage of the variants at which a cell must have a
 #'   call, to be kept (see Details).
 #' @param min_mut_cell_pt Numeric. Percentage of the cells in which a variant
-#'   must be mutated to be kept.
+#'   must be mutated to be kept. With the default (10), a variant mutated in 10
+#'   percent of the cells or fewer is removed, so a subclone smaller than that
+#'   is not seen: lower it (for example to 1) to look for rare subclones;
+#'   `min_cell_pt` still requires that the variant is covered.
 #' @param variants Character vector of variant identifiers (row names of the
 #'   `dna_variants` experiment, such as `"chr17:7577581:A/G"`) or `NULL` (all
 #'   variants). Only these variants are read, filtered and annotated; the coverage
@@ -384,14 +386,13 @@ filter_annotate_variants <- function(
         annot_df <- annotation[annotation$original_variant %in% variant_ids, , drop = FALSE]
     } else {
         annot_df <- tryCatch(
-            {
-                fetch_clinical_vep_annotations(variant_ids)
-            },
-            error = function(e) {
-                vep_failure <<- conditionMessage(e)
-                NULL
-            }
+            fetch_clinical_vep_annotations(variant_ids),
+            error = function(e) e
         )
+        if (inherits(annot_df, "error")) {
+            vep_failure <- conditionMessage(annot_df)
+            annot_df <- NULL
+        }
     }
 
     if (!is.null(annot_df) && nrow(annot_df) > 0) {

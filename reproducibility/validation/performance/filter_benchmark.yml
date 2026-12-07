@@ -1,0 +1,34 @@
+# Time and memory of the application step "Filter cells and DNA variants" (filtering + Ensembl VEP
+# annotation), version reviewed by the journal (0.99.3) against the current version. README.md.
+# Paths are relative to reproducibility/.
+default:
+  versions:
+    - id: "old"
+      label: "0.99.3 (reviewed)"
+      commit: "9097d08"
+    - id: "new"
+      label: "0.99.17"
+      commit: "2690f08"
+  datasets:
+    - id: "zenodo"
+      label: "4 cell lines (Zenodo)"
+      file: "data/test_dataset.h5"
+    # The patient file is local and not under git: its path is read from the patient configuration
+    - id: "patient"
+      label: "AML patient"
+      file_from_config: "data/patient_dew_diag.yml"
+  omic_type: "DNA+protein"
+  # Defaults of the filter panel of version 0.99.3 (the values the reviewer ran), same for both versions
+  filters:
+    min_dp: 10
+    min_gq: 30
+    vaf_ref: 5
+    vaf_hom: 95
+    vaf_het: 30
+    min_cell_pt: 50
+    min_mut_cell_pt: 1
+  # "load": loading only (reference peak); "step": loading, then the filter step
+  modes: ["load", "step"]
+  replicates: 3
+  # No step is stochastic; the seed is set and logged anyway
+  seed: 1

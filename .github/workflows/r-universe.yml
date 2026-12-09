@@ -1,0 +1,18 @@
+# R-universe test build of ScIGMA, as Bioconductor builds it (universe bioc = devel),
+# without deploying anything. This file lives on branch ci-runiverse only: the default
+# branch must hold package code only, and main is pushed to BiocStaging as devel.
+# Source: https://docs.r-universe.dev/bioconductor/ (section "Testing the build in your own CI").
+name: Test R-universe
+
+on:
+  push:
+    branches:
+      - ci-runiverse
+
+jobs:
+  build:
+    name: R-universe testing
+    uses: r-universe-org/workflows/.github/workflows/build.yml@v3
+    with:
+      universe: bioc
+      organization: bioconductor # for BiocCheck checks

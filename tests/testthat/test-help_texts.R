@@ -90,3 +90,19 @@ test_that("the help and the documentation say how to keep a rare subclone", {
     text <- paste(utils::capture.output(tools::Rd2txt(rd, options = list(underline_titles = FALSE))), collapse = " ")
     expect_match(gsub("\\s+", " ", text), "to look for rare subclones", fixed = TRUE)
 })
+
+test_that("the help and the Download tab say the same about the MultiAssayExperiment", {
+    help <- rendered_text(mod_help_panel_ui("help"))
+    for (phrase in c(
+        "MultiAssayExperiment (.zip):", "without extracting it", "ScIGMA::load_scigma_mae(",
+        "neither the .h5 file nor this session is needed", "dir = my_analysis"
+    )) {
+        expect_true(grepl(phrase, help, fixed = TRUE), info = phrase)
+    }
+    run_download(origin_module_object(), function(env) {
+        panel <- rendered_text(with(env, output$download_main_ui)$html)
+        expect_match(panel, "MultiAssayExperiment (.zip)", fixed = TRUE)
+        expect_match(panel, "ScIGMA::load_scigma_mae()", fixed = TRUE)
+        expect_no_match(panel, "MultiAssayExperiment (.rds)", fixed = TRUE)
+    })
+})

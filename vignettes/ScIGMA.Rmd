@@ -62,8 +62,9 @@ file, the filters of the genotype calls and the CLR normalization of the protein
 are adapted from the optima package [@Pei2023]; scafari [@Wind2025] is another
 R/Shiny application for these data. ScIGMA does not call variants: it reads the
 genotype calls of the Tapestri pipeline that the `.h5` file holds. Its results can be
-exported as a Seurat object, a `MultiAssayExperiment` or flat tables from the
-application, together with an archive of every parameter and seed.
+exported as a Seurat object, a `MultiAssayExperiment` (a `.zip` archive that
+`load_scigma_mae()` reads) or flat tables from the application, together with an
+archive of every parameter and seed.
 
 # Installation
 
@@ -162,8 +163,9 @@ selected variants and on the read counts of the amplicons. Once it has run, ever
 cell carries the genotype of its node of the inferred tree at each variant,
 including where it had no usable native call, and the cells that COMPASS takes
 for doublets are removed. `patient_sex` is the sex of the donor (the example uses
-`"female"`, as the pipeline of the manuscript does) and `seed` makes the run
-reproducible.
+`"female"`, as the pipeline of the manuscript does; the other value is `"male"`)
+and `seed` makes the run reproducible. `chains` and `chain_length` are whole
+numbers of at least 1; any other value is an error.
 
 The chain below has 300 steps so that the vignette runs in seconds; an analysis
 needs more (the application defaults to one chain of 1,800 steps). The log of the
@@ -328,6 +330,54 @@ The functions that return interactive `plotly` figures, such as
 `generate_protein_barplot()`, `generate_protein_ridgeplot()`,
 `generate_protein_biplot()`, `generate_cnv_lineplot_filtered()` and
 `generate_multi_barplot_variant_genotype()`, are used in the same way.
+
+# Saving and reloading the data
+
+The matrices of `obj$mae` are read lazily from the `.h5` file. An object saved with
+`saveRDS()` therefore only keeps the path of that file: its matrices are lost when
+the file is moved or deleted. `save_scigma_mae()` writes the matrices themselves,
+with the annotations and the metadata, in one `.zip` archive:
+
+```{r save-mae}
+archive <- file.path(tempdir(), "my_analysis.zip")
+save_scigma_mae(obj$mae, archive)
+round(file.size(archive) / 1024^2, 1) # megabytes
+```
+
+`load_scigma_mae()` reads the archive directly, in the same session or in another
+one, on this computer or elsewhere. The `.h5` file is not needed.
+
+```{r load-mae}
+mae <- load_scigma_mae(archive)
+mae
+```
+
+Every assay comes back, here those of the variants, with the same values:
+
+```{r check-mae}
+saved <- obj$mae[["dna_variants"]]
+loaded <- mae[["dna_variants"]]
+vapply(SummarizedExperiment::assayNames(saved), function(name) {
+    identical(
+        as.matrix(SummarizedExperiment::assay(saved, name)),
+        as.matrix(SummarizedExperiment::assay(loaded, name))
+    )
+}, logical(1))
+```
+
+The matrices of the loaded object are read from the extracted files, which must
+stay where they are while the object is used. They are in a temporary directory by
+default; `dir` chooses another one, which can be opened again without the archive:
+
+```{r keep-mae}
+extracted <- file.path(tempdir(), "my_analysis")
+mae <- load_scigma_mae(archive, dir = extracted)
+mae <- load_scigma_mae(extracted)
+```
+
+The MultiAssayExperiment of the Download tab of the application is the same
+archive, with the clones, the protein clusters and the gates of each cell in its
+`colData`.
 
 # The application and reproducibility
 

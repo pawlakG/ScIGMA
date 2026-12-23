@@ -36,7 +36,7 @@ upload_limit_of_a_run <- function(user_limit = NULL, fail = FALSE) {
             on_start <- function() {
                 during <<- limit()
                 if (fail) stop("the function of the user fails")
-                later::later(function() shiny::stopApp("stopped"), 0.2)
+                shiny::observe(shiny::stopApp("stopped"))
             }
             app <- asNamespace("ScIGMA")$run_app(onStart = on_start)
             built <- limit()

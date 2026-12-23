@@ -40,6 +40,10 @@ test_that("the gates use the same figure, with the gates on the x axis", {
 })
 
 test_that("both clone distributions of the multi-omics tab use this figure", {
-    body <- paste(deparse(mod_analysis_multiomics_server), collapse = "\n")
+    # The server of the module and the functions it is cut into
+    namespace <- environment(mod_analysis_multiomics_server)
+    parts <- mget(ls(namespace, pattern = "^(mod_analysis_)?multiomics_"), envir = namespace, mode = "function")
+    expect_true("mod_analysis_multiomics_server" %in% names(parts))
+    body <- paste(unlist(lapply(parts, deparse)), collapse = "\n")
     expect_identical(lengths(regmatches(body, gregexpr("clone_distribution_barplot(", body, fixed = TRUE))), 2L)
 })

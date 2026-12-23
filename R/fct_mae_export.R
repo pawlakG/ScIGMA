@@ -46,6 +46,49 @@ mae_archive_index <- "mae.rds"
 #' mae
 #' @export
 save_scigma_mae <- function(mae, file) {
+    check_mae_to_save(mae, file)
+    root <- tempfile("scigma_mae_save_")
+    dir.create(root)
+    on.exit(unlink(root, recursive = TRUE), add = TRUE)
+
+    # The experiments, one directory each
+    experiments <- as.list(MultiAssayExperiment::experiments(mae))
+    directories <- sprintf("experiment_%02d", seq_along(experiments))
+    for (i in seq_along(experiments)) {
+        HDF5Array::saveHDF5SummarizedExperiment(
+            experiments[[i]],
+            dir = file.path(root, directories[[i]]),
+            verbose = FALSE
+        )
+    }
+
+    # What is not a matrix
+    metadata <- write_metadata_matrices(S4Vectors::metadata(mae), file.path(root, "metadata.h5"))
+    saveRDS(
+        list(
+            format = mae_archive_format,
+            ScIGMA_version = as.character(utils::packageVersion("ScIGMA")),
+            experiments = stats::setNames(directories, names(experiments)),
+            colData = SummarizedExperiment::colData(mae),
+            sampleMap = MultiAssayExperiment::sampleMap(mae),
+            metadata = metadata$metadata,
+            metadata_datasets = metadata$datasets
+        ),
+        file.path(root, mae_archive_index)
+    )
+
+    # The HDF5 files are already compressed
+    file <- file.path(normalizePath(dirname(file)), basename(file))
+    zip::zip(file, files = list.files(root), root = root, compression_level = 1)
+    invisible(file)
+}
+
+#' Check the arguments of save_scigma_mae()
+#'
+#' @param mae,file See [save_scigma_mae()].
+#' @return `NULL`, invisibly; an error when an argument cannot be used.
+#' @noRd
+check_mae_to_save <- function(mae, file) {
     if (!inherits(mae, "MultiAssayExperiment")) {
         stop("`mae` must be a MultiAssayExperiment, such as `obj$mae`.", call. = FALSE)
     }
@@ -64,27 +107,21 @@ save_scigma_mae <- function(mae, file) {
             call. = FALSE
         )
     }
+    invisible(NULL)
+}
 
-    root <- tempfile("scigma_mae_save_")
-    dir.create(root)
-    on.exit(unlink(root, recursive = TRUE), add = TRUE)
-
-    # 1. The experiments, one directory each
-    directories <- sprintf("experiment_%02d", seq_along(experiments))
-    for (i in seq_along(experiments)) {
-        HDF5Array::saveHDF5SummarizedExperiment(
-            experiments[[i]],
-            dir = file.path(root, directories[[i]]),
-            verbose = FALSE
-        )
-    }
-
-    # 2. The matrices of the metadata. HDF5 has no use for a matrix without
-    # values: it is kept with the R data.
-    metadata <- S4Vectors::metadata(mae)
+#' Write the matrices of the metadata of a MultiAssayExperiment
+#'
+#' @param metadata List. The metadata.
+#' @param h5_path Path of the HDF5 file to write (only when there is a matrix).
+#' @return A list: `metadata`, in which the matrices are replaced by `NULL`, and
+#'   `datasets`, the position in `metadata` of each dataset of the file, by name.
+#' @noRd
+write_metadata_matrices <- function(metadata, h5_path) {
     delayed <- which(vapply(metadata, methods::is, logical(1), class2 = "DelayedArray"))
     datasets <- list()
     for (i in delayed) {
+        # HDF5 has no use for a matrix without values: it stays with the R data
         if (length(metadata[[i]]) == 0L) {
             metadata[[i]] <- as.matrix(metadata[[i]])
             next
@@ -92,7 +129,7 @@ save_scigma_mae <- function(mae, file) {
         dataset <- sprintf("metadata_%02d", i)
         HDF5Array::writeHDF5Array(
             metadata[[i]],
-            filepath = file.path(root, "metadata.h5"),
+            filepath = h5_path,
             name = dataset,
             with.dimnames = TRUE,
             verbose = FALSE
@@ -100,25 +137,7 @@ save_scigma_mae <- function(mae, file) {
         datasets[[dataset]] <- i
         metadata[i] <- list(NULL) # keeps the place of the element
     }
-
-    # 3. What is not a matrix
-    saveRDS(
-        list(
-            format = mae_archive_format,
-            ScIGMA_version = as.character(utils::packageVersion("ScIGMA")),
-            experiments = stats::setNames(directories, names(experiments)),
-            colData = SummarizedExperiment::colData(mae),
-            sampleMap = MultiAssayExperiment::sampleMap(mae),
-            metadata = metadata,
-            metadata_datasets = datasets
-        ),
-        file.path(root, mae_archive_index)
-    )
-
-    # The HDF5 files are already compressed
-    file <- file.path(normalizePath(dirname(file)), basename(file))
-    zip::zip(file, files = list.files(root), root = root, compression_level = 1)
-    invisible(file)
+    list(metadata = metadata, datasets = datasets)
 }
 
 #' Load the data saved by ScIGMA
@@ -157,40 +176,9 @@ load_scigma_mae <- function(file, dir = tempfile("scigma_mae_")) {
     if (!is.character(file) || length(file) != 1L || is.na(file) || !file.exists(file)) {
         stop("`file` must be the path of an existing archive (.zip).", call. = FALSE)
     }
-    if (dir.exists(file)) {
-        root <- file
-    } else {
-        entries <- tryCatch(zip::zip_list(file)$filename, error = function(e) character())
-        if (!mae_archive_index %in% entries) {
-            stop_not_mae_archive(file)
-        }
-        if (dir.exists(dir) && length(list.files(dir, all.files = TRUE, no.. = TRUE)) > 0L) {
-            stop(
-                "The directory `dir` is not empty: ", dir,
-                ". To open an archive that was extracted there, give it as `file`.",
-                call. = FALSE
-            )
-        }
-        dir.create(dir, showWarnings = FALSE, recursive = TRUE)
-        zip::unzip(file, exdir = dir)
-        root <- dir
-    }
-    if (!file.exists(file.path(root, mae_archive_index))) {
-        stop_not_mae_archive(file)
-    }
+    root <- if (dir.exists(file)) file else extract_mae_archive(file, dir)
     root <- normalizePath(root)
-
-    index <- readRDS(file.path(root, mae_archive_index))
-    if (!is.list(index) || !is.numeric(index$format)) {
-        stop_not_mae_archive(file)
-    }
-    if (index$format > mae_archive_format) {
-        stop(
-            "This archive was written by a more recent version of ScIGMA (",
-            index$ScIGMA_version, "): update the package to read it.",
-            call. = FALSE
-        )
-    }
+    index <- read_mae_index(root, file)
 
     experiments <- lapply(index$experiments, function(directory) {
         HDF5Array::loadHDF5SummarizedExperiment(file.path(root, directory))
@@ -208,6 +196,53 @@ load_scigma_mae <- function(file, dir = tempfile("scigma_mae_")) {
         sampleMap = index$sampleMap,
         metadata = metadata
     )
+}
+
+#' Extract an archive of save_scigma_mae()
+#'
+#' @param file,dir See [load_scigma_mae()].
+#' @return `dir`; an error when `file` is not an archive or `dir` is not empty.
+#' @noRd
+extract_mae_archive <- function(file, dir) {
+    entries <- tryCatch(zip::zip_list(file)$filename, error = function(e) character())
+    if (!mae_archive_index %in% entries) {
+        stop_not_mae_archive(file)
+    }
+    if (dir.exists(dir) && length(list.files(dir, all.files = TRUE, no.. = TRUE)) > 0L) {
+        stop(
+            "The directory `dir` is not empty: ", dir,
+            ". To open an archive that was extracted there, give it as `file`.",
+            call. = FALSE
+        )
+    }
+    dir.create(dir, showWarnings = FALSE, recursive = TRUE)
+    zip::unzip(file, exdir = dir)
+    dir
+}
+
+#' Read the description file of an extracted archive
+#'
+#' @param root Directory of the extracted archive.
+#' @param file Path given by the user, for the messages.
+#' @return The list written by [save_scigma_mae()].
+#' @noRd
+read_mae_index <- function(root, file) {
+    path <- file.path(root, mae_archive_index)
+    if (!file.exists(path)) {
+        stop_not_mae_archive(file)
+    }
+    index <- readRDS(path)
+    if (!is.list(index) || !is.numeric(index$format)) {
+        stop_not_mae_archive(file)
+    }
+    if (index$format > mae_archive_format) {
+        stop(
+            "This archive was written by a more recent version of ScIGMA (",
+            index$ScIGMA_version, "): update the package to read it.",
+            call. = FALSE
+        )
+    }
+    index
 }
 
 #' Error of a file that is not an archive of save_scigma_mae()

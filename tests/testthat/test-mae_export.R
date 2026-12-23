@@ -136,6 +136,8 @@ test_that("a wrong input gives an error that says what is expected", {
     empty <- tempfile()
     dir.create(empty)
     expect_error(load_scigma_mae(empty), "Not an archive of ScIGMA")
+    saveRDS(list(format = 99, ScIGMA_version = "9.9.9"), file.path(empty, "mae.rds"))
+    expect_error(load_scigma_mae(empty), "more recent version of ScIGMA \\(9.9.9\\)")
 })
 
 test_that("the Download tab gives an archive that does not need the uploaded file", {

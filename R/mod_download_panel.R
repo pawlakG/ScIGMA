@@ -133,8 +133,8 @@ mod_download_panel_server <- function(id, ScIGMA_data) {
                                     shiny::fluidRow(
                                         shiny::column(
                                             8,
-                                            shiny::h4(shiny::icon("database"), " MultiAssayExperiment (.rds)"),
-                                            shiny::p("The native BioConductor format. Contains the raw and processed matrices exactly as managed in the ScIGMA backend.", class = "text-muted")
+                                            shiny::h4(shiny::icon("database"), " MultiAssayExperiment (.zip)"),
+                                            shiny::p("The native Bioconductor format. The archive contains the raw and processed matrices exactly as managed in the ScIGMA backend, and does not need the H5 file. Read it in R, without extracting it, with ScIGMA::load_scigma_mae().", class = "text-muted")
                                         ),
                                         shiny::column(
                                             4,
@@ -408,10 +408,10 @@ mod_download_panel_server <- function(id, ScIGMA_data) {
             }
         )
 
-        # --- B. Export MultiAssayExperiment (.rds) ---
+        # --- B. Export MultiAssayExperiment (.zip) ---
         output$btn_download_mae <- shiny::downloadHandler(
             filename = function() {
-                paste0("ScIGMA_MAE_", format(Sys.time(), "%Y%m%d_%H%M"), ".rds")
+                paste0("ScIGMA_MAE_", format(Sys.time(), "%Y%m%d_%H%M"), ".zip")
             },
             content = function(file) {
                 shiny::req(ScIGMA_data$mae)
@@ -445,8 +445,11 @@ mod_download_panel_server <- function(id, ScIGMA_data) {
                     S4Vectors::metadata(export_mae)$compass <- compass_results
                 }
 
-                saveRDS(export_mae, file = file)
-            }
+                # The matrices are read from the uploaded file, deleted at the end of the
+                # session: the archive holds the matrices themselves
+                save_scigma_mae(export_mae, file)
+            },
+            contentType = "application/zip"
         )
 
         # --- D. Reproducibility archive (.zip) ---
@@ -543,11 +546,11 @@ mod_download_panel_server <- function(id, ScIGMA_data) {
                 write_run_info(info_file)
                 files_to_zip <- c(files_to_zip, info_file)
 
-                current_wd <- getwd()
-                setwd(temp_dir)
-                on.exit(setwd(current_wd))
-
-                zip::zip(zipfile = file, files = basename(files_to_zip))
+                zip::zip(
+                    zipfile = file.path(normalizePath(dirname(file)), basename(file)),
+                    files = basename(files_to_zip),
+                    root = temp_dir
+                )
             }
         )
     })

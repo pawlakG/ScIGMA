@@ -115,7 +115,7 @@ test_that("the MultiAssayExperiment carries the origin, computed when it was not
         run_download(obj, function(env) {
             with(env, {
                 session$setInputs(export_omics_selection = c("metadata", "dna"), export_use_compass_clones = TRUE)
-                exported <- readRDS(output$btn_download_mae)
+                exported <- load_scigma_mae(output$btn_download_mae)
                 compass <- S4Vectors::metadata(exported)$compass
                 expect_identical(dimnames(compass$origin), dimnames(expected_origin()))
                 expect_identical(unname(compass$origin), unname(expected_origin()))
@@ -142,7 +142,7 @@ test_that("an object saved with the code of contradicted exports it as imputed",
     run_download(obj, function(env) {
         with(env, {
             session$setInputs(export_omics_selection = c("metadata", "dna"), export_use_compass_clones = TRUE)
-            exported <- readRDS(output$btn_download_mae)
+            exported <- load_scigma_mae(output$btn_download_mae)
             stored <- S4Vectors::metadata(exported)$compass
             expect_identical(unname(stored$origin), unname(expected_origin()))
             expect_false(any(stored$origin == 3L))

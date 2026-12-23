@@ -15,13 +15,16 @@ run_compass_inference(
 \arguments{
 \item{obj}{A ScIGMA_object (R6) containing the filtered MAE.}
 
-\item{chains}{Integer. Number of Markov Chains to run. The default, 1 chain of 1,800
-steps, is the choice of the tuning of the validation
-(\code{reproducibility/validation/genotypes}).}
+\item{chains}{Integer, from 1 to 1000. Number of Markov Chains to run. The
+default, 1 chain of 1,800 steps, is the choice of the tuning of the validation
+(\code{reproducibility/validation/genotypes}). With OpenMP the chains run in
+parallel, one thread per chain, within the limit set by the user (for example
+with the environment variable \code{OMP_NUM_THREADS}).}
 
-\item{chain_length}{Integer. Iterations per chain.}
+\item{chain_length}{Integer, from 1 to \code{.Machine$integer.max}. Iterations per
+chain.}
 
-\item{patient_sex}{Character. Patient biological sex ("male" or "female").}
+\item{patient_sex}{Character. Patient biological sex, \code{"female"} or \code{"male"}.}
 
 \item{seed}{Integer or \code{NULL}. Seed of the MCMC chains. A run is reproducible
 for a given seed (chain \code{i} uses its own generator seeded with \verb{(seed, i)}).

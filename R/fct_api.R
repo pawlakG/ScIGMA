@@ -494,11 +494,14 @@ filter_annotate_variants <- function(
 #' Run COMPASS MCMC Inference on a ScIGMA Object
 #' @description This headless wrapper allows running the COMPASS phylogeny algorithm outside the Shiny UI.
 #' @param obj A ScIGMA_object (R6) containing the filtered MAE.
-#' @param chains Integer. Number of Markov Chains to run. The default, 1 chain of 1,800
-#'   steps, is the choice of the tuning of the validation
-#'   (`reproducibility/validation/genotypes`).
-#' @param chain_length Integer. Iterations per chain.
-#' @param patient_sex Character. Patient biological sex ("male" or "female").
+#' @param chains Integer, from 1 to 1000. Number of Markov Chains to run. The
+#'   default, 1 chain of 1,800 steps, is the choice of the tuning of the validation
+#'   (`reproducibility/validation/genotypes`). With OpenMP the chains run in
+#'   parallel, one thread per chain, within the limit set by the user (for example
+#'   with the environment variable `OMP_NUM_THREADS`).
+#' @param chain_length Integer, from 1 to `.Machine$integer.max`. Iterations per
+#'   chain.
+#' @param patient_sex Character. Patient biological sex, `"female"` or `"male"`.
 #' @param seed Integer or `NULL`. Seed of the MCMC chains. A run is reproducible
 #'   for a given seed (chain `i` uses its own generator seeded with `(seed, i)`).
 #'   `NULL` uses `getOption("ScIGMA.seed")` and otherwise the default seed, 42.
@@ -528,6 +531,10 @@ run_compass_inference <- function(
     patient_sex = "female",
     seed = NULL
 ) {
+    # Checked before the matrices are read
+    chains <- check_count(chains, "chains", max_compass_chains)
+    chain_length <- check_count(chain_length, "chain_length")
+    patient_sex <- check_patient_sex(patient_sex)
     seed <- scigma_seed(seed)
 
     message("1/3 - Extracting HDF5 arrays and preparing matrix bindings...")
@@ -548,8 +555,8 @@ run_compass_inference <- function(
         locus_chromosomes = inputs$locus_chromosomes,
         region_names = inputs$region_names,
         region_chromosomes = inputs$region_chromosomes,
-        chains = as.integer(chains),
-        chain_length = as.integer(chain_length),
+        chains = chains,
+        chain_length = chain_length,
         patient_sex = patient_sex,
         use_cna = inputs$use_cna,
         seed = seed
@@ -562,8 +569,8 @@ run_compass_inference <- function(
         target_vars = inputs$target_vars,
         tree_dot_path = res$tree_dot,
         seed = seed,
-        chains = as.integer(chains),
-        chain_length = as.integer(chain_length)
+        chains = chains,
+        chain_length = chain_length
     )
 
     return(obj)

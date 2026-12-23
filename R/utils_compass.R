@@ -116,3 +116,36 @@ get_imputed_genotypes <- function(prefix_out) {
 
     return(imputed_mat)
 }
+
+# Largest number of COMPASS chains accepted
+max_compass_chains <- 1000L
+
+#' Check a count given by the user
+#'
+#' @param x Value to check.
+#' @param name Character. Name of the argument, for the message.
+#' @param max Integer. Largest value accepted.
+#' @return `x` as an integer; an error unless it is a single whole number from 1
+#'   to `max`.
+#' @noRd
+check_count <- function(x, name, max = .Machine$integer.max) {
+    if (!is.numeric(x) || length(x) != 1L || !is.finite(x) || x < 1 || x > max || x != round(x)) {
+        stop(sprintf("`%s` must be a single whole number from 1 to %d.", name, max), call. = FALSE)
+    }
+    as.integer(x)
+}
+
+#' Check the sex of the patient
+#'
+#' COMPASS expects one allele of the X chromosome for `"male"`: any other string
+#' would silently be read as female.
+#'
+#' @param x Value to check.
+#' @return `x`; an error unless it is `"female"` or `"male"`.
+#' @noRd
+check_patient_sex <- function(x) {
+    if (!is.character(x) || length(x) != 1L || !x %in% c("female", "male")) {
+        stop("`patient_sex` must be \"female\" or \"male\".", call. = FALSE)
+    }
+    x
+}

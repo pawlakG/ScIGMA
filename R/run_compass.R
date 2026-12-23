@@ -43,6 +43,10 @@ run_compass_mcmc <- function(variant_matrices,
                             use_cna = TRUE,
                             seed = NULL,
                             progress_prefix = NULL) {
+    chains <- check_count(chains, "chains", max_compass_chains)
+    chain_length <- check_count(chain_length, "chain_length")
+    patient_sex <- check_patient_sex(patient_sex)
+
     # Automatic barcode extraction if not provided
     if (is.null(cell_names)) {
         cell_names <- colnames(variant_matrices$REF)
@@ -84,8 +88,8 @@ run_compass_mcmc <- function(variant_matrices,
                 region_chromosomes = as.character(region_chromosomes),
                 cell_names = as.character(cell_names),
                 output_prefix = output_prefix,
-                n_chains = as.integer(chains),
-                chain_length = as.integer(chain_length),
+                n_chains = chains,
+                chain_length = chain_length,
                 use_cna = use_cna,
                 sex = patient_sex,
                 seed = seed,

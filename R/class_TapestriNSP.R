@@ -361,7 +361,8 @@ NSP <- R6Class(
 
     private = list(
         cell_signal_and_background = function(asinh_reads) {
-            pbapply::pboptions(type = "txt")
+            progress <- pbapply::pboptions(type = "txt")
+            on.exit(pbapply::pboptions(progress), add = TRUE)
             means_mat <- do.call(
                 rbind,
                 pbapply::pblapply(seq_len(nrow(asinh_reads)), function(i) {

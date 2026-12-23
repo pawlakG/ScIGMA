@@ -42,6 +42,12 @@ A \code{shiny.appobj} representing the ScIGMA application.
 \description{
 Run the Shiny Application
 }
+\details{
+The application accepts files of up to 2 GB (Shiny accepts 5 MB by default).
+Set \verb{options(shiny.maxRequestSize = <bytes>)} before running it for another
+limit: a value that is already set is kept. The option is only changed while
+the application runs.
+}
 \examples{
 if (interactive()) {
     run_app()

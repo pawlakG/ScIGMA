@@ -41,7 +41,8 @@ default); \code{NULL} shows them all.}
 \item{max_cells_per_clone}{Number of cells above which a clone is subsampled
 (mode \code{"cells"}); \code{Inf} disables it.}
 
-\item{clip}{Numeric. The z-scores are bounded to \verb{[-clip, clip]}.}
+\item{clip}{Positive number. The z-scores are bounded to \verb{[-clip, clip]};
+\code{Inf} leaves them as they are.}
 
 \item{seed}{Integer or \code{NULL}. Seed of the subsampling; \code{NULL} uses
 \code{getOption("ScIGMA.seed")} and otherwise the default seed, 42. It is

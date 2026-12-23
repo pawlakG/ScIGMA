@@ -14,6 +14,28 @@
       \code{chain_length} and \code{patient_sex} before it reads the data. The
       C++ interface checks its inputs too, and a run in which no chain gives
       a valid score ends with an R error.
+    \item The other exported functions check their arguments too, and stop with
+      a message that names the argument. Some wrong values were accepted
+      before: \code{filter_annotate_variants(min_dp = "a")} gave an empty
+      object, \code{normalize_protein_asinh()} took a null or negative
+      cofactor, \code{use_compass = "yes"} was read as \code{FALSE}, and an
+      unknown clone in \code{generate_protein_biplot()} was ignored. The
+      figures of the genotypes refuse a variant that COMPASS was not given,
+      which they showed as missing in every cell. The results with valid
+      arguments are the same.
+    \item \code{select_variants()} removes the COMPASS genotypes and the ploidy
+      of the previous selection, which a script could otherwise show as those
+      of the new clones (the application already removed the COMPASS genotypes).
+      \code{run_cnv_analysis()} changes the object only when it succeeds, and
+      a seed is recorded with the result that it gave, not before.
+    \item \code{filter_annotate_variants()} can be run again on filtered
+      variants (the annotation columns were duplicated), and the help says that
+      it returns a new object.
+    \item \code{generate_cnv_lineplot_filtered()} shows the first clone when
+      \code{clone} is not given, as documented (it gave an error), and takes
+      \code{projection_type = "Genes"} for \code{"Genes+amplicons"} (it was
+      drawn by position). \code{select_variants()} accepts a variant given
+      twice.
     \item ScIGMA no longer changes the options of the R session: the upload
       limit of 2 GB is set while the application runs only, and a limit set
       by the user is kept; the NSP normalization restores the progress bar
@@ -24,6 +46,9 @@
     \item COMPASS runs its chains within the limit of OpenMP threads of the
       user (\code{OMP_NUM_THREADS}) and no longer changes it for the rest of
       the session. The results are the same.
+    \item Under Windows (x86_64), a COMPASS run with fewer chains than an
+      earlier run of the same R session could stop R (heap corruption). The
+      messages of a chain are no longer kept in the storage of its thread.
     \item Only shiny is still imported as a whole package; the functions of the
       others are imported one by one. InteractiveComplexHeatmap, which was
       not used, is no longer a dependency.

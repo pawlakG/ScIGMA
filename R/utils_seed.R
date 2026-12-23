@@ -12,7 +12,7 @@
 #'
 #' @return An integer scalar.
 #' @noRd
-scigma_seed <- function(seed = NULL) {
+scigma_seed <- function(seed = NULL, name = "seed") {
     if (is.null(seed)) {
         seed <- getOption("ScIGMA.seed")
     }
@@ -34,7 +34,7 @@ scigma_seed <- function(seed = NULL) {
             seed != round(seed)
     ) {
         stop(
-            "`seed` must be a single non-negative integer (at most 2147483647).",
+            sprintf("`%s` must be a single non-negative integer (at most 2147483647).", name),
             call. = FALSE
         )
     }

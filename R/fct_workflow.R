@@ -16,7 +16,8 @@
 #' variants, with a `label` made of the protein and coding change),
 #' `obj$dna.clones` and `obj$dna.clones_pre_compass` (the clones of each cell,
 #' a named factor) and `obj$dna_clone_colors`. [run_compass_inference()] then
-#' imputes the missing genotypes of these variants.
+#' imputes the missing genotypes of these variants. The results of a previous
+#' selection (COMPASS genotypes, ploidy of the clones) are removed from the object.
 #'
 #' @param obj A `ScIGMA_object` whose variants were filtered and annotated with
 #'   [filter_annotate_variants()]. It is modified in place (R6 reference
@@ -41,11 +42,10 @@
 #' table(obj$dna.clones)
 #' @export
 select_variants <- function(obj, variant_ids) {
+    check_scigma_object(obj, "dna_variants")
+    check_annotated_variants(obj)
     if (!is.character(variant_ids) || length(variant_ids) == 0L || anyNA(variant_ids)) {
         stop("`variant_ids` must be a character vector of variant identifiers.", call. = FALSE)
-    }
-    if (is.null(obj$mae[["dna_variants"]])) {
-        stop("The object has no `dna_variants` experiment.", call. = FALSE)
     }
     annotation <- as.data.frame(SummarizedExperiment::rowData(obj$mae[["dna_variants"]]))
     position <- match(variant_ids, annotation$variant_id)
@@ -58,8 +58,9 @@ select_variants <- function(obj, variant_ids) {
             call. = FALSE
         )
     }
-    selected <- annotation[position, , drop = FALSE]
+    selected <- annotation[unique(position), , drop = FALSE] # a variant given twice counts once
     selected$label <- paste(selected$protein, selected$cdna, sep = " / ")
+    drop_clone_results(obj)
     obj$variants.filtered <- selected
     build_native_clones(obj, selected)
     # The clones of the native calls are those of the DNA heatmap, drawn with the selection
@@ -72,7 +73,79 @@ select_variants <- function(obj, variant_ids) {
     obj$dna.clones <- clones
     obj$dna.clones_pre_compass <- clones
     obj$dna_clone_colors <- generate_clone_palette(clones)
+    if (length(clones) == 0L) {
+        warning(
+            "No cell has a native genotype for all the variants selected: there is no native clone. ",
+            "Select fewer variants, or run `run_compass_inference()`.",
+            call. = FALSE
+        )
+    }
     invisible(obj)
+}
+
+#' Remove the results that rest on the clones of the previous selection
+#'
+#' The COMPASS genotypes and the ploidy of the clones describe the variants that were selected before:
+#' kept, they would be shown as those of the new clones.
+#'
+#' @param obj A `ScIGMA_object`, modified in place.
+#' @return The object, invisibly.
+#' @noRd
+drop_clone_results <- function(obj) {
+    if (has_compass(obj)) {
+        message("The COMPASS results of the previous selection are removed.")
+        drop_compass_results(obj)
+    }
+    obj$cnv.active.clones <- NULL
+    obj$ploidy.mtx <- NULL
+    invisible(obj)
+}
+
+#' Clones of the copy-number analysis
+#'
+#' @param obj,use_compass_clones,diploid_reference,exclude_clone See [run_cnv_analysis()].
+#' @return The clones of the cells, a named factor; an error when a clone is not one of them.
+#' @noRd
+cnv_analysis_clones <- function(obj, use_compass_clones, diploid_reference, exclude_clone) {
+    clones <- if (use_compass_clones) {
+        generate_dna_variant_heatmap(
+            obj = obj,
+            selected_variants_df = obj$variants.filtered,
+            heatmap_include_all_samples = FALSE,
+            use_imputed = TRUE,
+            show_origin = FALSE
+        )$clones
+    } else {
+        select_dna_clones(obj, use_compass = FALSE)
+    }
+    known <- levels(factor(clones))
+    if (!is.na(exclude_clone)) {
+        # "small", the default, is accepted when no clone is small
+        check_strings(exclude_clone, "exclude_clone", choices = unique(c(known, "small")), what = "clone")
+    }
+    check_strings(diploid_reference, "diploid_reference", choices = setdiff(known, exclude_clone), what = "clone")
+    clones
+}
+
+#' Amplicons and cells of the copy-number analysis
+#'
+#' @param obj,amp_completeness,amp_read_depth,mean_cell_read_depth See [run_cnv_analysis()].
+#' @return The list of `filter_cnv_matrix_by_completeness()`; an error when it holds no amplicon or no cell.
+#' @noRd
+filter_cnv_amplicons <- function(obj, amp_completeness, amp_read_depth, mean_cell_read_depth) {
+    filtered <- filter_cnv_matrix_by_completeness(
+        obj,
+        amp_completeness = amp_completeness,
+        amp_readDepth = amp_read_depth,
+        amp_meanCellRead = mean_cell_read_depth
+    )
+    if (any(dim(filtered$filtered_cnv_mtx) == 0L)) {
+        stop(
+            "No amplicon or no cell is left: lower `amp_completeness`, `amp_read_depth` or `mean_cell_read_depth`.",
+            call. = FALSE
+        )
+    }
+    filtered
 }
 
 #' Copy-number analysis of the clones
@@ -98,18 +171,19 @@ select_variants <- function(obj, variant_ids) {
 #' @param diploid_reference Name of the clone used as the diploid reference (see
 #'   `levels(obj$dna.clones)`). The method assumes that this clone is diploid on
 #'   most amplicons; the ploidies of the other clones are relative to it.
-#' @param amp_completeness Numeric. A cell is kept when this percentage of the
+#' @param amp_completeness Numeric, 0 to 100. A cell is kept when this percentage of the
 #'   amplicons have more than `amp_read_depth` reads in it.
-#' @param amp_read_depth Numeric. Reads that an amplicon must exceed in a cell to
+#' @param amp_read_depth Numeric, at least 0. Reads that an amplicon must exceed in a cell to
 #'   count as complete.
-#' @param mean_cell_read_depth Numeric. An amplicon stays when its mean read count
-#'   over the kept cells is at least this value.
+#' @param mean_cell_read_depth Numeric, at least 0. An amplicon stays when its mean
+#'   read count over the kept cells is at least this value.
 #' @param use_compass_clones Logical. Use the COMPASS clones (`TRUE`) or the clones
 #'   of the native calls (`FALSE`, the default).
-#' @param min_native_pct Numeric. With the COMPASS clones, cells whose share of
-#'   native genotype calls is below this percentage are left out (0 keeps all).
+#' @param min_native_pct Numeric, 0 to 100. With the COMPASS clones, cells whose
+#'   share of native genotype calls is below this percentage are left out (0 keeps
+#'   all).
 #' @param exclude_clone Name of a clone left out of the profile (`"small"`, the
-#'   group of the rare clones, by default).
+#'   group of the rare clones, by default), or `NULL` to keep them all.
 #' @return The `ScIGMA_object`, invisibly.
 #' @examples
 #' example_file <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA")
@@ -140,42 +214,37 @@ run_cnv_analysis <- function(
     min_native_pct = 0,
     exclude_clone = "small"
 ) {
-    if (is.null(obj$variants.filtered) || is.null(obj$dna.clones)) {
-        stop("Select the variants first, see `select_variants()`.", call. = FALSE)
-    }
-    if (is.null(obj$mae[["amplicons"]])) {
-        stop("The object has no `amplicons` experiment.", call. = FALSE)
-    }
-    clones <- if (isTRUE(use_compass_clones)) {
-        generate_dna_variant_heatmap(
-            obj = obj,
-            selected_variants_df = obj$variants.filtered,
-            heatmap_include_all_samples = FALSE,
-            use_imputed = TRUE,
-            show_origin = FALSE
-        )$clones
+    check_scigma_object(obj, "amplicons")
+    check_selected_variants(obj)
+    diploid_reference <- factor_labels(diploid_reference)
+    exclude_clone <- factor_labels(exclude_clone)
+    check_strings(diploid_reference, "diploid_reference")
+    check_number(amp_completeness, "amp_completeness", max = 100)
+    check_number(amp_read_depth, "amp_read_depth")
+    check_number(mean_cell_read_depth, "mean_cell_read_depth")
+    check_number(min_native_pct, "min_native_pct", max = 100)
+    check_flag(use_compass_clones, "use_compass_clones")
+    if (is.null(exclude_clone) || identical(as.character(exclude_clone), NA_character_)) {
+        exclude_clone <- NA_character_
     } else {
-        select_dna_clones(obj, use_compass = FALSE)
+        check_strings(exclude_clone, "exclude_clone")
     }
-    obj$cnv.active.clones <- cnv_active_clones(
-        obj,
+
+    clones <- cnv_analysis_clones(obj, use_compass_clones, diploid_reference, exclude_clone)
+    clones <- cnv_active_clones(obj, clones, min_native_pct, use_compass = use_compass_clones)
+    filtered <- filter_cnv_amplicons(obj, amp_completeness, amp_read_depth, mean_cell_read_depth)
+    ploidy <- process_cnv_to_clonal_profile(
+        filtered,
         clones,
-        native_pct_value(min_native_pct),
-        use_compass = isTRUE(use_compass_clones)
-    )
-    obj$cnv_dp_filtered <- filter_cnv_matrix_by_completeness(
-        obj,
-        amp_completeness = amp_completeness,
-        amp_readDepth = amp_read_depth,
-        amp_meanCellRead = mean_cell_read_depth
-    )
-    obj$is_cnv_filtered <- TRUE
-    obj$ploidy.mtx <- process_cnv_to_clonal_profile(
-        obj$cnv_dp_filtered,
-        obj$cnv.active.clones,
         diploid_ref = diploid_reference,
         exclude_clone = exclude_clone
     )
+
+    # Every step succeeded: the object takes the results
+    obj$cnv.active.clones <- clones
+    obj$cnv_dp_filtered <- filtered
+    obj$is_cnv_filtered <- TRUE
+    obj$ploidy.mtx <- ploidy
     invisible(obj)
 }
 
@@ -232,7 +301,8 @@ muffle_seurat_fit_warnings <- function(expr) {
 #' @param obj A `ScIGMA_object` with a `proteins` experiment, see
 #'   [read_tapestri_h5()]. It is modified in place and returned invisibly.
 #' @param norm_method One of `"DSB"` (default), `"NSP"`, `"CLR"` and `"asinh"`.
-#' @param asinh_cofactor Cofactor of the arcsinh normalization (5 by default).
+#' @param asinh_cofactor Cofactor of the arcsinh normalization, a positive number
+#'   (5 by default).
 #' @param seed Integer seed of the random steps, or `NULL` for the seed of the
 #'   package (option `ScIGMA.seed`, 42 by default).
 #' @return The `ScIGMA_object`, invisibly.
@@ -249,9 +319,11 @@ run_protein_pca <- function(
     seed = NULL
 ) {
     norm_method <- match.arg(norm_method)
-    if (is.null(obj$mae[["proteins"]])) {
-        stop("The object has no `proteins` experiment.", call. = FALSE)
+    check_scigma_object(obj, "proteins")
+    if (norm_method == "asinh") {
+        check_number(asinh_cofactor, "asinh_cofactor", positive = TRUE)
     }
+    seed <- scigma_seed(seed)
     rownames(obj$mae[["proteins"]]) <- sanitize_protein_markers(rownames(obj$mae[["proteins"]]))
     # protein_run_pca() returns the Seurat object; the application also gives it a progress function
     obj$seurat_object <- muffle_seurat_fit_warnings(protein_run_pca(
@@ -271,12 +343,14 @@ run_protein_pca <- function(
 #'
 #' @param obj A `ScIGMA_object` after [run_protein_pca()]. It is modified in place
 #'   and returned invisibly.
-#' @param features Character vector of the markers to build the UMAP on, or `NULL`
-#'   to use the first `dims` principal components.
-#' @param dims Number of principal components used when `features` is `NULL`
-#'   (all but two of the markers by default).
-#' @param n_neighbors Integer. Size of the neighbourhood.
-#' @param min_dist Numeric. Minimum distance between points in the embedding.
+#' @param features Character vector of the markers to build the UMAP on (two or
+#'   more), or `NULL` to use the first `dims` principal components.
+#' @param dims Number of principal components used when `features` is `NULL`, from
+#'   2 to the number of components (all but two of the markers by default).
+#' @param n_neighbors Number, from 2 to the number of cells. Size of the
+#'   neighbourhood.
+#' @param min_dist Numeric, at least 0. Minimum distance between points in the
+#'   embedding.
 #' @param seed Integer seed, or `NULL` for the seed of the package (option
 #'   `ScIGMA.seed`, 42 by default).
 #' @return The `ScIGMA_object`, invisibly. The embedding is the `umap` reduction of
@@ -296,15 +370,26 @@ run_protein_umap <- function(
     min_dist = 0.2,
     seed = NULL
 ) {
+    check_scigma_object(obj)
     if (is.null(obj$seurat_object)) {
         stop("The proteins have no PCA yet, see `run_protein_pca()`.", call. = FALSE)
     }
+    if (!is.null(features)) {
+        check_strings(features, "features", rownames(obj$seurat_object), several = TRUE, what = "markers")
+        if (length(unique(features)) < 2L) {
+            stop("`features` must hold at least two markers.", call. = FALSE)
+        }
+    }
+    if (!is.null(dims)) {
+        check_count(dims, "dims", max = ncol(obj$seurat_object@reductions$pca@cell.embeddings), min = 2L)
+    }
+    check_number(n_neighbors, "n_neighbors", min = 2, max = ncol(obj$seurat_object))
+    check_number(min_dist, "min_dist")
     seed <- scigma_seed(seed)
-    scigma_log_seed("UMAP", seed, obj)
     if (!is.null(features)) {
         obj$seurat_object <- Seurat::RunUMAP(
             obj$seurat_object,
-            features = features,
+            features = unique(features),
             min.dist = min_dist,
             n.neighbors = n_neighbors,
             seed.use = seed,
@@ -323,6 +408,7 @@ run_protein_umap <- function(
             verbose = FALSE
         )
     }
+    scigma_log_seed("UMAP", seed, obj)
     invisible(obj)
 }
 
@@ -336,7 +422,8 @@ run_protein_umap <- function(
 #' @param obj A `ScIGMA_object` with a `proteins` experiment. It is modified in
 #'   place and returned invisibly.
 #' @param gates Named list of character vectors of cell barcodes, one element per
-#'   gate. A cell that is in several gates is shown in the last one.
+#'   gate. A cell that is in several gates is shown in the last one. The name
+#'   `"All"` is not accepted: the figures use it for all the gates together.
 #' @return The `ScIGMA_object`, invisibly.
 #' @examples
 #' example_file <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA")
@@ -346,11 +433,15 @@ run_protein_umap <- function(
 #' lengths(obj$protein_gates)
 #' @export
 set_protein_gates <- function(obj, gates) {
-    if (!is.list(gates) || is.null(names(gates)) || any(!nzchar(names(gates)))) {
+    check_scigma_object(obj, "proteins")
+    if (!is.list(gates) || length(gates) == 0L || is.null(names(gates)) || anyNA(names(gates)) || any(!nzchar(names(gates)))) {
         stop("`gates` must be a named list of character vectors of barcodes.", call. = FALSE)
     }
-    if (is.null(obj$mae[["proteins"]])) {
-        stop("The object has no `proteins` experiment.", call. = FALSE)
+    if (anyDuplicated(names(gates))) {
+        stop("Each gate of `gates` must have its own name.", call. = FALSE)
+    }
+    if ("All" %in% names(gates)) {
+        stop("A gate of `gates` cannot be named \"All\", which stands for all the gates.", call. = FALSE)
     }
     known <- colnames(obj$mae[["proteins"]])
     for (gate in names(gates)) {

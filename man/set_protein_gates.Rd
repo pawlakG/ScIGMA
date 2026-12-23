@@ -11,7 +11,8 @@ set_protein_gates(obj, gates)
 place and returned invisibly.}
 
 \item{gates}{Named list of character vectors of cell barcodes, one element per
-gate. A cell that is in several gates is shown in the last one.}
+gate. A cell that is in several gates is shown in the last one. The name
+\code{"All"} is not accepted: the figures use it for all the gates together.}
 }
 \value{
 The \code{ScIGMA_object}, invisibly.

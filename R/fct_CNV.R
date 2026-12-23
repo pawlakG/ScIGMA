@@ -418,17 +418,14 @@ process_cnv_to_clonal_profile <- function(
     }
 
     # Apply diploid normalization: 2 * Observed / Reference
-    clonal_profile_diploid <- apply(clonal_profile, 2, function(x) {
-        # Get the reference profile (amplicons x 1); a null median carries no
-        # information, so its ratio is undefined (NA) rather than Inf or NaN
-        ref <- clonal_profile[, diploid_ref]
-        ref[!is.na(ref) & ref == 0] <- NA
+    # The reference profile has one value per amplicon; a null median carries no
+    # information, so its ratio is undefined (NA) rather than Inf or NaN
+    ref <- clonal_profile[, diploid_ref]
+    ref[!is.na(ref) & ref == 0] <- NA
 
-        # Calculate the ratio and multiply by 2 (2N assumption for the reference)
-        return(2 * x / ref)
-    })
-
-    return(clonal_profile_diploid)
+    # Each column (clone) is divided by the reference (2N assumption); the result
+    # stays a matrix when only one amplicon is left
+    2 * clonal_profile / ref
 }
 
 
@@ -874,6 +871,37 @@ plot_cnv_genome <- function(
     return(p)
 }
 
+#' Check the arguments shared by the two CNV figures
+#'
+#' @param obj,features,projection_type Arguments of the figures. Each figure accepts the name that the
+#'   other gives to the projection on the genes: the input of the application still holds it while the
+#'   interface changes figure.
+#' @return `NULL`, invisibly; an error when one is wrong.
+#' @noRd
+check_cnv_figure <- function(obj, features, projection_type) {
+    check_scigma_object(obj, "amplicons")
+    if (is.null(obj$ploidy.mtx)) {
+        stop("The ploidy matrix (obj$ploidy.mtx) is missing, see `run_cnv_analysis()`.", call. = FALSE)
+    }
+    if (length(features) > 0L) {
+        amplicons <- amplicon_gene_table(obj$mae)
+        chromosomes <- unique(paste0("chr", sub("^chr", "", amplicons$chrom)))
+        check_strings(
+            features, "features",
+            choices = c(chromosomes, sort(unique(amplicons$symbol))), several = TRUE,
+            what = "chromosomes or genes"
+        )
+        if (length(unique(features %in% chromosomes)) > 1L) {
+            stop("`features` must be chromosomes or genes, not both.", call. = FALSE)
+        }
+    }
+    check_strings(
+        projection_type, "projection_type",
+        choices = c("Position", "Genes", "Genes+amplicons"), what = "projection"
+    )
+    invisible(NULL)
+}
+
 #' Prepare and generate CNV Heatmap for a specific region
 #'
 #' @description Filters the ploidy matrix of a ScIGMA object on specific
@@ -883,7 +911,7 @@ plot_cnv_genome <- function(
 #'
 #' @param obj A ScIGMA object containing `ploidy.mtx` and `mae`.
 #' @param features Selection vector for the X axis (e.g., c("chr1", "chr2") or c("TP53", "KRAS")). If NULL, displays all.
-#' @param projection_type Chosen projection type ("Position" or "Genes").
+#' @param projection_type `"Position"` or `"Genes"` (`"Genes+amplicons"` is the same).
 #' @param show_origin Logical. No longer used: the heatmap names the clones only
 #'   (the size and the share of native genotype calls of a clone are in the title
 #'   of the line plot, see `generate_cnv_lineplot_filtered()`). Kept so that calls
@@ -901,7 +929,11 @@ generate_cnv_heatmap_filtered <- function(
     projection_type = "Position",
     show_origin = TRUE
 ) {
-    show_genes <- (!is.null(projection_type) && projection_type != "Position")
+    if (is.null(projection_type)) {
+        projection_type <- "Position"
+    }
+    check_cnv_figure(obj, features, projection_type)
+    show_genes <- projection_type != "Position"
 
     # --- 1. Ploidy matrix filtering ---
     filtered_ploidy <- obj$ploidy.mtx
@@ -995,8 +1027,9 @@ cnv_clone_labels <- function(obj, show_origin = TRUE) {
 #'
 #' @param obj A ScIGMA_data object containing the ploidy matrix (obj$ploidy.mtx).
 #' @param features Optional vector of chromosomes (e.g., "chr1") or genes (e.g., "TP53") to filter.
-#' @param projection_type "Position" or "Genes+amplicons".
-#' @param clone The name of the clone to display (default is the first available).
+#' @param projection_type `"Position"` or `"Genes+amplicons"` (`"Genes"` is the same).
+#' @param clone The name of the clone to display, one of `colnames(obj$ploidy.mtx)`
+#'   (`NULL`, the default, for the first one).
 #' @param show_origin Logical. Give, in the title, the size of the clone and the
 #'   share of the genotype calls of its cells that are native (after COMPASS the
 #'   clones come from genotypes that it inferred).
@@ -1013,11 +1046,15 @@ generate_cnv_lineplot_filtered <- function(
     clone = NULL,
     show_origin = TRUE
 ) {
-    if (is.null(obj$ploidy.mtx)) {
-        stop("The ploidy matrix (obj$ploidy.mtx) is missing. Run process_cnv_to_clonal_profile first.")
-    }
-
+    check_cnv_figure(obj, features, projection_type)
+    check_flag(show_origin, "show_origin")
     mat_data <- t(obj$ploidy.mtx)
+    if (is.null(clone)) {
+        clone <- rownames(mat_data)[1]
+    }
+    clone <- factor_labels(clone)
+    check_strings(clone, "clone", rownames(mat_data), what = "clone")
+
     cnv_id_table <- amplicon_gene_table(obj$mae)
 
     tmp_var_table <- cnv_id_table |>
@@ -1058,10 +1095,6 @@ generate_cnv_lineplot_filtered <- function(
         "Chrom_start" = tmp_split_vec$start_pos
     )
 
-    if (is.null(clone)) {
-        clone <- rownames(obj$ploidy.mtx)[1]
-    }
-
     # --- 2. Final generation ---
     labels <- cnv_clone_labels(obj, show_origin)
     clone_label <- if (is.null(labels) || !clone %in% names(labels)) NA_character_ else labels[[clone]]
@@ -1077,7 +1110,7 @@ generate_cnv_lineplot_filtered <- function(
             },
             if (!is.null(cnv_native_note(obj))) paste0("<br><sup>", cnv_native_note(obj), "</sup>")
         ),
-        lineplot_type = projection_type
+        lineplot_type = if (projection_type == "Genes") "Genes+amplicons" else projection_type
     )
 }
 

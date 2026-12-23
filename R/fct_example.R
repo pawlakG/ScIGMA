@@ -40,6 +40,7 @@
 #' table(obj$dna.clones)
 #' @export
 example_scigma_object <- function(refresh = FALSE) {
+    check_flag(refresh, "refresh")
     if (!isTRUE(refresh) && !is.null(.example_cache$object)) {
         return(.example_cache$object)
     }

@@ -19,29 +19,30 @@ filter_annotate_variants(
 )
 }
 \arguments{
-\item{obj}{A \code{ScIGMA_object}, see \code{\link[=read_tapestri_h5]{read_tapestri_h5()}}. It is modified in
-place (R6 reference semantics) and returned invisibly.}
+\item{obj}{A \code{ScIGMA_object}, see \code{\link[=read_tapestri_h5]{read_tapestri_h5()}}. It is not modified: the
+filtered data are in the object returned.}
 
-\item{min_dp}{Integer. A call whose read depth is below this value is set to
-missing.}
+\item{min_dp}{Numeric, at least 0. A call whose read depth is below this value
+is set to missing.}
 
-\item{min_gq}{Integer. A call whose genotype quality is below this value is
-set to missing.}
+\item{min_gq}{Numeric, at least 0. A call whose genotype quality is below this
+value is set to missing.}
 
-\item{vaf_ref}{Numeric. A reference call whose allele frequency (percent) is
-above this value is set to missing.}
+\item{vaf_ref}{Numeric, 0 to 100. A reference call whose allele frequency
+(percent) is above this value is set to missing.}
 
-\item{vaf_hom}{Numeric. A homozygous alternate call whose allele frequency
-(percent) is below this value is set to missing.}
+\item{vaf_hom}{Numeric, 0 to 100. A homozygous alternate call whose allele
+frequency (percent) is below this value is set to missing.}
 
-\item{vaf_het}{Numeric. A heterozygous call whose allele frequency (percent)
-is below this value is set to missing: it is a minimum, not a maximum.}
+\item{vaf_het}{Numeric, 0 to 100. A heterozygous call whose allele frequency
+(percent) is below this value is set to missing: it is a minimum, not a
+maximum.}
 
-\item{min_cell_pt}{Numeric. Percentage of the cells in which a variant must
+\item{min_cell_pt}{Numeric, 0 to 100. Percentage of the cells in which a variant must
 have a call, and percentage of the variants at which a cell must have a
 call, to be kept (see Details).}
 
-\item{min_mut_cell_pt}{Numeric. Percentage of the cells in which a variant
+\item{min_mut_cell_pt}{Numeric, 0 to 100. Percentage of the cells in which a variant
 must be mutated to be kept. With the default (10), a variant mutated in 10
 percent of the cells or fewer is removed, so a subclone smaller than that
 is not seen: lower it (for example to 1) to look for rare subclones;
@@ -58,12 +59,15 @@ genotypes still apply.}
 
 \item{annotation}{\code{NULL} (default) to query the VEP service, or a data frame
 with the annotation of the variants in the format that the query returns, one
-row per variant with its identifier in the column \code{original_variant}. The
+row per variant with its identifier in the column \code{original_variant} (the
+columns of the query that it does not have are filled with \code{NA}). The
 service is then not contacted: this is how the example of the package works
 offline.}
 }
 \value{
-The \code{ScIGMA_object}, invisibly.
+A new \code{ScIGMA_object} with the variants and the cells that are kept,
+invisibly: assign it, as in the example. Run this step before those of the
+proteins, whose gates and seeds are not copied to the new object.
 }
 \description{
 Keeps the genotype calls of good quality, the variants that are covered and

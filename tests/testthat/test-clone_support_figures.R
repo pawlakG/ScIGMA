@@ -5,6 +5,13 @@ label_01 <- "clone_01 (n = 3; 75% native)"
 label_02 <- "clone_02 (n = 3; 67% native)"
 label_03 <- "clone_03 (n = 2; 50% native)"
 
+# Only c6 (25% native) and c8 (0%) have a clone: a threshold of 50% leaves no cell
+poorly_supported_object <- function() {
+    obj <- origin_module_object()
+    obj$dna.clones <- droplevels(obj$dna.clones[c("c6", "c8")])
+    obj
+}
+
 test_that("the UMAP of the clones labels each clone and says where the clones come from", {
     withr::local_pdf(tempfile(fileext = ".pdf"))
     obj <- origin_figure_object()
@@ -273,7 +280,8 @@ test_that("the UMAP of the clones leaves out the cells below the threshold, or g
         generate_multi_umap_dna_clones(origin_figure_object(), min_native_pct = 0)$data$dna_clones,
         generate_multi_umap_dna_clones(origin_figure_object())$data$dna_clones
     )
-    expect_error(generate_multi_umap_dna_clones(origin_figure_object(), min_native_pct = 101), "No cell has at least 101%")
+    expect_error(generate_multi_umap_dna_clones(poorly_supported_object(), min_native_pct = 50), "No cell has at least 50%")
+    expect_error(generate_multi_umap_dna_clones(origin_figure_object(), min_native_pct = 101), "from 0 to 100")
     expect_error(generate_multi_umap_dna_clones(origin_figure_object(), below_threshold = "hide"), "arg")
 })
 
@@ -319,8 +327,9 @@ test_that("the barplots of the clones leave out the cells below the threshold in
     expect_setequal(as.character(gate_data$Clone), c(label_01, label_02_kept, label_03_kept))
     expect_match(per_gate$labels$caption, "left out (n = 2)", fixed = TRUE)
 
-    expect_error(generate_multi_barplot_clones_per_cluster(obj, min_native_pct = 101), "No cell has at least")
-    expect_error(generate_multi_barplot_clones_per_gate(obj, min_native_pct = 101), "No cell has at least")
+    poor <- poorly_supported_object()
+    expect_error(generate_multi_barplot_clones_per_cluster(poor, min_native_pct = 50), "No cell has at least 50%")
+    expect_error(generate_multi_barplot_clones_per_gate(poor, min_native_pct = 50), "No cell has at least 50%")
     # Off: the figure of before
     expect_identical(
         generate_multi_barplot_clones_per_cluster(obj, min_native_pct = 0)$data,
@@ -381,8 +390,8 @@ test_that("the protein biplot greys or leaves out the cells below the threshold"
     expect_identical(sum(n_points(biplot())), 8L)
     expect_false(grepl("Cells below", biplot()$x$layout$title$text, fixed = TRUE))
     expect_error(
-        generate_protein_biplot(obj, "P1", "P2", color_genotype = "clone_01", min_native_pct = 101),
-        "No cell has at least 101%"
+        generate_protein_biplot(poorly_supported_object(), "P1", "P2", color_genotype = "clone_02", min_native_pct = 50),
+        "No cell has at least 50%"
     )
 })
 

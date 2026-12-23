@@ -237,6 +237,11 @@ fetch_clinical_vep_annotations <- function(
     return(annotation_table)
 }
 
+# Columns of the annotation that the variant tables, the clones and the figures read
+vep_annotation_columns <- c(
+    "gene", "transcript_id", "protein", "cdna", "variant_type", "gene_function", "clinvar"
+)
+
 #' Annotation columns of variants that have no annotation
 #'
 #' The variant tables of the DNA and multi-omics tabs read these columns
@@ -249,15 +254,7 @@ fetch_clinical_vep_annotations <- function(
 #' @noRd
 unannotated_variant_rowdata <- function(rowdata) {
     rowdata <- as.data.frame(rowdata)
-    for (column in c(
-        "gene",
-        "transcript_id",
-        "protein",
-        "cdna",
-        "variant_type",
-        "gene_function",
-        "clinvar"
-    )) {
+    for (column in vep_annotation_columns) {
         rowdata[[column]] <- rep(NA_character_, nrow(rowdata))
     }
     rowdata$variant_id <- paste0("Unmapped:", rownames(rowdata))
@@ -288,22 +285,23 @@ unannotated_variant_rowdata <- function(rowdata) {
 #' or those of `variants`). The defaults are those of the filter panel of the
 #' application and of the reproducibility pipeline of the manuscript.
 #'
-#' @param obj A `ScIGMA_object`, see [read_tapestri_h5()]. It is modified in
-#'   place (R6 reference semantics) and returned invisibly.
-#' @param min_dp Integer. A call whose read depth is below this value is set to
-#'   missing.
-#' @param min_gq Integer. A call whose genotype quality is below this value is
-#'   set to missing.
-#' @param vaf_ref Numeric. A reference call whose allele frequency (percent) is
-#'   above this value is set to missing.
-#' @param vaf_hom Numeric. A homozygous alternate call whose allele frequency
-#'   (percent) is below this value is set to missing.
-#' @param vaf_het Numeric. A heterozygous call whose allele frequency (percent)
-#'   is below this value is set to missing: it is a minimum, not a maximum.
-#' @param min_cell_pt Numeric. Percentage of the cells in which a variant must
+#' @param obj A `ScIGMA_object`, see [read_tapestri_h5()]. It is not modified: the
+#'   filtered data are in the object returned.
+#' @param min_dp Numeric, at least 0. A call whose read depth is below this value
+#'   is set to missing.
+#' @param min_gq Numeric, at least 0. A call whose genotype quality is below this
+#'   value is set to missing.
+#' @param vaf_ref Numeric, 0 to 100. A reference call whose allele frequency
+#'   (percent) is above this value is set to missing.
+#' @param vaf_hom Numeric, 0 to 100. A homozygous alternate call whose allele
+#'   frequency (percent) is below this value is set to missing.
+#' @param vaf_het Numeric, 0 to 100. A heterozygous call whose allele frequency
+#'   (percent) is below this value is set to missing: it is a minimum, not a
+#'   maximum.
+#' @param min_cell_pt Numeric, 0 to 100. Percentage of the cells in which a variant must
 #'   have a call, and percentage of the variants at which a cell must have a
 #'   call, to be kept (see Details).
-#' @param min_mut_cell_pt Numeric. Percentage of the cells in which a variant
+#' @param min_mut_cell_pt Numeric, 0 to 100. Percentage of the cells in which a variant
 #'   must be mutated to be kept. With the default (10), a variant mutated in 10
 #'   percent of the cells or fewer is removed, so a subclone smaller than that
 #'   is not seen: lower it (for example to 1) to look for rare subclones;
@@ -317,10 +315,13 @@ unannotated_variant_rowdata <- function(rowdata) {
 #'   genotypes still apply.
 #' @param annotation `NULL` (default) to query the VEP service, or a data frame
 #'   with the annotation of the variants in the format that the query returns, one
-#'   row per variant with its identifier in the column `original_variant`. The
+#'   row per variant with its identifier in the column `original_variant` (the
+#'   columns of the query that it does not have are filled with `NA`). The
 #'   service is then not contacted: this is how the example of the package works
 #'   offline.
-#' @return The `ScIGMA_object`, invisibly.
+#' @return A new `ScIGMA_object` with the variants and the cells that are kept,
+#'   invisibly: assign it, as in the example. Run this step before those of the
+#'   proteins, whose gates and seeds are not copied to the new object.
 #' @examples
 #' example_file <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA")
 #' vep_file <- system.file("extdata", "ScIGMA_example_vep.rds", package = "ScIGMA")
@@ -346,6 +347,18 @@ filter_annotate_variants <- function(
     keep_selected = FALSE,
     annotation = NULL
 ) {
+    # Checked before the matrices are read: a wrong threshold would filter everything out, or nothing
+    check_scigma_object(obj, "dna_variants")
+    check_filter_thresholds(min_dp, min_gq, vaf_ref, vaf_hom, vaf_het, min_cell_pt, min_mut_cell_pt)
+    check_flag(keep_selected, "keep_selected")
+    if (!is.null(annotation) && (!is.data.frame(annotation) || !"original_variant" %in% names(annotation))) {
+        stop(
+            "`annotation` must be a data frame with a column `original_variant`, ",
+            "as the Ensembl VEP query returns.",
+            call. = FALSE
+        )
+    }
+
     # 1. Pipeline execution: Filtering
     obj <- filter_variant_ScIGMA_mae(
         obj = obj,
@@ -376,14 +389,9 @@ filter_annotate_variants <- function(
     # instead of failing.
     vep_failure <- NULL
     if (!is.null(annotation)) {
-        if (!is.data.frame(annotation) || !"original_variant" %in% names(annotation)) {
-            stop(
-                "`annotation` must be a data frame with a column `original_variant`, ",
-                "as the Ensembl VEP query returns.",
-                call. = FALSE
-            )
-        }
-        annot_df <- annotation[annotation$original_variant %in% variant_ids, , drop = FALSE]
+        annot_df <- as.data.frame(annotation)
+        annot_df <- annot_df[annot_df$original_variant %in% variant_ids, , drop = FALSE]
+        annot_df[setdiff(vep_annotation_columns, names(annot_df))] <- NA_character_
     } else {
         annot_df <- tryCatch(
             fetch_clinical_vep_annotations(variant_ids),
@@ -415,6 +423,8 @@ filter_annotate_variants <- function(
         current_rowdata <- as.data.frame(
             SummarizedExperiment::rowData(obj$mae[["dna_variants"]])
         )
+        # The annotation of a first filtering is replaced
+        current_rowdata <- current_rowdata[setdiff(names(current_rowdata), names(annot_df))]
         current_rowdata$query_id <- rownames(current_rowdata)
 
         merged_rowdata <- merge(
@@ -452,7 +462,9 @@ filter_annotate_variants <- function(
         ]]) <- S4Vectors::DataFrame(merged_rowdata)
         message("Annotation matrix successfully integrated into MAE rowData.")
     } else {
-        reason <- if (is.null(vep_failure)) {
+        reason <- if (!is.null(annotation)) {
+            "`annotation` has none of the variants kept"
+        } else if (is.null(vep_failure)) {
             "the service returned no annotation"
         } else {
             vep_failure
@@ -536,6 +548,8 @@ run_compass_inference <- function(
     chain_length <- check_count(chain_length, "chain_length")
     patient_sex <- check_patient_sex(patient_sex)
     seed <- scigma_seed(seed)
+    check_scigma_object(obj, "dna_variants")
+    check_annotated_variants(obj)
 
     message("1/3 - Extracting HDF5 arrays and preparing matrix bindings...")
     inputs <- prepare_compass_inputs(obj)

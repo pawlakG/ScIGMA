@@ -9,7 +9,7 @@ normalize_protein_asinh(obj, cofactor = 5)
 \arguments{
 \item{obj}{A \code{ScIGMA_object} (R6).}
 
-\item{cofactor}{Numeric. The cofactor for asinh transformation.}
+\item{cofactor}{Positive number. The cofactor for asinh transformation.}
 }
 \value{
 The \code{ScIGMA_object}, with the normalized counts in the assay

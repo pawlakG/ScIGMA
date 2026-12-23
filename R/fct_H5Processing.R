@@ -236,6 +236,30 @@
 }
 
 
+#' Check that a file is a Tapestri file with the data asked for
+#'
+#' @param filepath,omic_type See [read_tapestri_h5()].
+#' @return `NULL`, invisibly; an error when the file is not HDF5 or lacks the assays.
+#' @noRd
+check_tapestri_file <- function(filepath, omic_type) {
+    has_assay <- function(assay) {
+        tryCatch(
+            # H5Lexists() needs the parent groups to exist
+            .h5_has_path(filepath, "/assays") && .h5_has_path(filepath, paste0("/assays/", assay)),
+            error = function(e) {
+                stop("`filepath` is not a readable HDF5 file: ", filepath, call. = FALSE)
+            }
+        )
+    }
+    if (!has_assay("dna_variants")) {
+        stop("`filepath` is not a Tapestri file, it has no DNA variants: ", filepath, call. = FALSE)
+    }
+    if (omic_type == "DNA+protein" && !has_assay("protein_read_counts")) {
+        stop("The file has no proteins, read it with `omic_type = \"DNA\"`: ", filepath, call. = FALSE)
+    }
+    invisible(NULL)
+}
+
 #' Read a Tapestri HDF5 file
 #'
 #' @description
@@ -279,7 +303,14 @@ read_tapestri_h5 <- function(
     omic_type = c("DNA+protein", "DNA")
 ) {
     omic_type <- match.arg(omic_type)
-    stopifnot(file.exists(filepath))
+    if (!is.character(filepath) || length(filepath) != 1L || !utils::file_test("-f", filepath)) {
+        stop("`filepath` must be the path of an existing .h5 file.", call. = FALSE)
+    }
+    if (!is.atomic(sample_name) || length(sample_name) != 1L || is.na(sample_name) ||
+        is.logical(sample_name) || !nzchar(sample_name)) {
+        stop("`sample_name` must be a single name.", call. = FALSE)
+    }
+    check_tapestri_file(filepath, omic_type)
 
     if (omic_type == "DNA+protein") {
         proteins <- .h5read_char(filepath, "/assays/protein_read_counts/ca/id")

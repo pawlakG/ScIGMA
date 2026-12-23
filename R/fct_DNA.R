@@ -734,13 +734,8 @@ generate_dna_variant_heatmap <- function(
     )
 
     # Verify colnames before plotting
-    idx_colnames <- lapply(
-        colnames(tmp_heamtap_matrix_filtered_complete_ordered),
-        function(x) {
-            which(grepl(x, selected_variants_df$variant_id))
-        }
-    ) |>
-        unlist(use.names = FALSE)
+    # The whole identifier: "chr1:5:A/G" is also the start of "chr1:5:A/GT"
+    idx_colnames <- match(colnames(tmp_heamtap_matrix_filtered_complete_ordered), short_variants)
 
     new_colnames <- paste0(
         selected_variants_df$gene[idx_colnames],
@@ -1046,9 +1041,52 @@ apply_compass_results <- function(
     ) <- full_imputed
 
     # Clonal assignment
-    obj$dna_clones_renamed <- NULL
+    set_compass_clones(obj, target_vars)
 
-    mat_imputed_for_clones <- t(full_imputed[target_vars, , drop = FALSE])
+    tree_dot_content <- if (file.exists(tree_dot_path)) {
+        paste(readLines(tree_dot_path, warn = FALSE), collapse = "\n")
+    } else {
+        NULL
+    }
+
+    # Which genotypes are native and which COMPASS inferred (see fct_genotype_origin.R)
+    origin <- origin_from_experiment(
+        obj$mae[["dna_variants"]],
+        full_imputed,
+        target_vars
+    )
+
+    S4Vectors::metadata(obj$mae)$compass <- Filter(
+        Negate(is.null),
+        list(
+            singlet_barcodes = cells_to_keep,
+            target_variants = target_vars,
+            origin = origin,
+            origin_levels = genotype_origin_levels,
+            tree_dot = tree_dot_content,
+            seed = seed,
+            chains = chains,
+            chain_length = chain_length
+        )
+    )
+
+    if (!is.null(seed)) {
+        scigma_log_seed("COMPASS", seed, obj, verbose = FALSE)
+    }
+
+    invisible(obj)
+}
+
+#' Set the clones of the COMPASS genotypes
+#'
+#' @param obj A `ScIGMA_object` (R6) with the assay `compass_imputed` and the native clones, modified in place.
+#' @param target_vars Character vector of the variant IDs given to COMPASS.
+#' @return The object, invisibly.
+#' @noRd
+set_compass_clones <- function(obj, target_vars) {
+    obj$dna_clones_renamed <- NULL
+    imputed <- SummarizedExperiment::assay(obj$mae[["dna_variants"]], "compass_imputed")
+    mat_imputed_for_clones <- t(as.matrix(imputed[target_vars, , drop = FALSE]))
 
     if (is.null(obj$variants.filtered)) {
         target_variants_df <- as.data.frame(
@@ -1081,37 +1119,6 @@ apply_compass_results <- function(
         obj$dna.clones_pre_compass,
         n_cells = ncol(obj$mae[["dna_variants"]])
     ))
-
-    tree_dot_content <- if (file.exists(tree_dot_path)) {
-        paste(readLines(tree_dot_path, warn = FALSE), collapse = "\n")
-    } else {
-        NULL
-    }
-
-    # Which genotypes are native and which COMPASS inferred (see fct_genotype_origin.R)
-    origin <- origin_from_experiment(
-        obj$mae[["dna_variants"]],
-        full_imputed,
-        target_vars
-    )
-
-    S4Vectors::metadata(obj$mae)$compass <- Filter(
-        Negate(is.null),
-        list(
-            singlet_barcodes = cells_to_keep,
-            target_variants = target_vars,
-            origin = origin,
-            origin_levels = genotype_origin_levels,
-            tree_dot = tree_dot_content,
-            seed = seed,
-            chains = chains,
-            chain_length = chain_length
-        )
-    )
-
-    if (!is.null(seed)) {
-        scigma_log_seed("COMPASS", seed, obj, verbose = FALSE)
-    }
 
     invisible(obj)
 }

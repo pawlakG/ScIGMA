@@ -242,6 +242,9 @@ vep_annotation_columns <- c(
     "gene", "transcript_id", "protein", "cdna", "variant_type", "gene_function", "clinvar"
 )
 
+# Columns of the variants that read_tapestri_h5() takes from the file
+variant_file_columns <- c("dna_id", "amplicon", "chrom", "pos", "ado_gt_cells", "ado_rate", "filtered")
+
 #' Annotation columns of variants that have no annotation
 #'
 #' The variant tables of the DNA and multi-omics tabs read these columns
@@ -320,8 +323,9 @@ unannotated_variant_rowdata <- function(rowdata) {
 #'   service is then not contacted: this is how the example of the package works
 #'   offline.
 #' @return A new `ScIGMA_object` with the variants and the cells that are kept,
-#'   invisibly: assign it, as in the example. Run this step before those of the
-#'   proteins, whose gates and seeds are not copied to the new object.
+#'   invisibly: assign it, as in the example. Run this step first: the selected
+#'   variants, the COMPASS results, the protein gates and the seeds are not copied
+#'   to the new object.
 #' @examples
 #' example_file <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA")
 #' vep_file <- system.file("extdata", "ScIGMA_example_vep.rds", package = "ScIGMA")
@@ -373,6 +377,10 @@ filter_annotate_variants <- function(
         keep_selected = keep_selected
     )
 
+    # The genotypes of COMPASS and the state of the annotation are those of the former variants
+    drop_compass_results(obj)
+    S4Vectors::metadata(obj$mae)[c("vep_status", "vep_message")] <- NULL
+
     message("Fetching and injecting annotations...")
 
     # 2. Strict ID extraction
@@ -391,7 +399,9 @@ filter_annotate_variants <- function(
     if (!is.null(annotation)) {
         annot_df <- as.data.frame(annotation)
         annot_df <- annot_df[annot_df$original_variant %in% variant_ids, , drop = FALSE]
-        annot_df[setdiff(vep_annotation_columns, names(annot_df))] <- NA_character_
+        for (column in setdiff(vep_annotation_columns, names(annot_df))) {
+            annot_df[[column]] <- rep(NA_character_, nrow(annot_df))
+        }
     } else {
         annot_df <- tryCatch(
             fetch_clinical_vep_annotations(variant_ids),
@@ -423,7 +433,8 @@ filter_annotate_variants <- function(
         current_rowdata <- as.data.frame(
             SummarizedExperiment::rowData(obj$mae[["dna_variants"]])
         )
-        # The annotation of a first filtering is replaced
+        # The annotation of a first filtering is replaced, the columns of the file are not
+        annot_df <- annot_df[setdiff(names(annot_df), variant_file_columns)]
         current_rowdata <- current_rowdata[setdiff(names(current_rowdata), names(annot_df))]
         current_rowdata$query_id <- rownames(current_rowdata)
 

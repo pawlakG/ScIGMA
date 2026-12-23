@@ -31,7 +31,11 @@ variants, with a \code{label} made of the protein and coding change),
 \code{obj$dna.clones} and \code{obj$dna.clones_pre_compass} (the clones of each cell,
 a named factor) and \code{obj$dna_clone_colors}. \code{\link[=run_compass_inference]{run_compass_inference()}} then
 imputes the missing genotypes of these variants. The results of a previous
-selection (COMPASS genotypes, ploidy of the clones) are removed from the object.
+selection (COMPASS genotypes, ploidy of the clones) are removed from the object,
+unless the same variants are selected again.
+
+The cells that COMPASS left out as doublets are not restored: to select variants
+on all the cells, run \code{\link[=read_tapestri_h5]{read_tapestri_h5()}} and \code{\link[=filter_annotate_variants]{filter_annotate_variants()}} again.
 }
 \examples{
 example_file <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA")

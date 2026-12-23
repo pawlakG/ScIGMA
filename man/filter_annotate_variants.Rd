@@ -66,8 +66,9 @@ offline.}
 }
 \value{
 A new \code{ScIGMA_object} with the variants and the cells that are kept,
-invisibly: assign it, as in the example. Run this step before those of the
-proteins, whose gates and seeds are not copied to the new object.
+invisibly: assign it, as in the example. Run this step first: the selected
+variants, the COMPASS results, the protein gates and the seeds are not copied
+to the new object.
 }
 \description{
 Keeps the genotype calls of good quality, the variants that are covered and

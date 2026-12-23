@@ -56,8 +56,15 @@ protein_umap_run_server <- function(input, output, session, ScIGMA_data) {
             return()
         }
 
-        protein_umap_compute(ScIGMA_data, umap_features, n_neighbors, min_dist)
+        accepted <- input_accepted({
+            check_number(n_neighbors, "n_neighbors", min = 2, max = ncol(ScIGMA_data$seurat_object))
+            check_number(min_dist, "min_dist")
+        })
+        if (accepted) {
+            protein_umap_compute(ScIGMA_data, umap_features, n_neighbors, min_dist)
+        }
         w$hide()
+        req(accepted)
         gargoyle::trigger("umap_computed")
         message("UMAP computation and evaluations finished.")
     }) |>

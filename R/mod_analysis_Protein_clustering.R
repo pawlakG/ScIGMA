@@ -14,6 +14,7 @@ protein_clustering_server <- function(input, output, session, ScIGMA_data) {
         },
         {
             clustering_resolution <- input$umap_clust_resolution
+            req(input_accepted(check_number(clustering_resolution, "resolution")))
             # Compute umap
             if (is.null(ScIGMA_data$seurat_object@reductions$umap)) {
                 protein_default_umap(ScIGMA_data)
@@ -54,9 +55,10 @@ protein_default_umap <- function(ScIGMA_data) {
     message("UMAP is missing, computing default UMAP") # TODO: display notification
 
     fallback_seed <- scigma_seed()
+    dims <- default_umap_dims(ScIGMA_data$seurat_object)
     ScIGMA_data$seurat_object <- RunUMAP(
         ScIGMA_data$seurat_object,
-        dims = seq_len(nrow(ScIGMA_data$seurat_object) - 2),
+        dims = seq_len(dims),
         min.dist = 0.15,
         n.neighbors = 30,
         future.seed = TRUE,
@@ -64,7 +66,7 @@ protein_default_umap <- function(ScIGMA_data) {
     )
     record_analysis_step(ScIGMA_data, "umap", list(
         function_called = "Seurat::RunUMAP (default UMAP made before the clustering)",
-        dims = nrow(ScIGMA_data$seurat_object) - 2,
+        dims = dims,
         n_neighbors = 30,
         min_dist = 0.15,
         seed = fallback_seed

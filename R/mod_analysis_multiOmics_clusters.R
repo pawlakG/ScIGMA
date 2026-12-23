@@ -107,10 +107,17 @@ multiomics_cluster_variants_server <- function(input, output, session, ScIGMA_da
         ) |> colnames()
 
         selected_clusters <- input$selected_clusters_multiomics
+        variant_ids <- rownames(ScIGMA_data$variants.filtered)
+        use_compass <- isTRUE(input$clusterPtn_DNA_compass_choice)
+        if (use_compass && has_compass(ScIGMA_data)) {
+            # A row clicked in the table of the DNA tab after the run has no COMPASS genotype
+            variant_ids <- intersect(variant_ids, S4Vectors::metadata(ScIGMA_data$mae)$compass$target_variants)
+            shiny::req(length(variant_ids) > 0L)
+        }
         generate_multi_barplot_variant_genotype(
             ScIGMA_data,
-            variant_ids = rownames(ScIGMA_data$variants.filtered),
-            use_compass = isTRUE(input$clusterPtn_DNA_compass_choice),
+            variant_ids = variant_ids,
+            use_compass = use_compass,
             show_origin = !isFALSE(input$show_origin_cluster),
             cluster_subset = if (length(selected_clusters) > 0) selected_clusters,
             cells = assay_colnames

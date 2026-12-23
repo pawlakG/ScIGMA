@@ -200,7 +200,7 @@ test_that("the arguments that go together are checked together", {
     expect_error(normalize_protein_dsb(obj, min_bg_counts = 500, max_bg_counts = 10), "must be greater than")
     expect_error(run_protein_umap(obj, dims = 1), "`dims` must be a single whole number from 2 to 9")
     expect_error(run_protein_umap(obj, dims = 10), "`dims` must be a single whole number from 2 to 9")
-    expect_error(run_cnv_analysis(obj, "clone_03", exclude_clone = "clone_03"), "Unknown clone in `diploid_reference`")
+    expect_error(run_cnv_analysis(obj, "clone_03", exclude_clone = "clone_03"), "are the same clone (clone_03)", fixed = TRUE)
     expect_error(run_cnv_analysis(obj, "clone_03", exclude_clone = c("small", "clone_01")), "`exclude_clone`")
     expect_error(generate_multi_barplot_variant_genotype(obj, variants[c(1, 1)]), "must be given once")
     expect_error(generate_multi_barplot_gating_genotype(obj, variants[c(1, 1)]), "must be given once")
@@ -371,6 +371,70 @@ test_that("a new selection removes the results of the previous one", {
     expect_no_match(generate_multi_umap_dna_clones(obj, use_compass = FALSE)$labels$caption, "COMPASS,")
 })
 
+test_that("the same selection keeps the COMPASS results, also in an object that was reloaded", {
+    obj <- example_scigma_object()$clone()
+    variants <- rownames(obj$variants.filtered)
+    before <- state(obj)
+    expect_message(select_variants(obj, variants), "already selected")
+    expect_identical(state(obj), before)
+
+    archive <- tempfile(fileext = ".zip")
+    suppressMessages(save_scigma_mae(obj$mae, archive))
+    file <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA")
+    reloaded <- suppressMessages(read_tapestri_h5(file, sample_name = "example"))
+    reloaded$mae <- load_scigma_mae(archive)
+    suppressMessages(select_variants(reloaded, rev(variants)))
+    expect_true(has_compass(reloaded))
+    clones <- reloaded$dna.clones[names(obj$dna.clones)]
+    # Same cells in each clone, whatever the names
+    expect_identical(as.integer(rowSums(table(clones, obj$dna.clones) > 0)), rep(1L, nlevels(obj$dna.clones)))
+    expect_identical(length(reloaded$dna.clones), length(obj$dna.clones))
+})
+
+test_that("a selection or a normalization that fails leaves the object as it was", {
+    obj <- example_scigma_object()$clone()
+    before <- state(obj)
+    local_mocked_bindings(generate_dna_variant_heatmap = function(...) stop("no figure"))
+    expect_error(suppressMessages(select_variants(obj, rownames(obj$variants.filtered)[1:2])), "no figure")
+    expect_identical(state(obj), before)
+    # Accepted by the check, too large for the PCA
+    expect_error(suppressWarnings(suppressMessages(run_protein_pca(obj, "asinh", asinh_cofactor = 1e300))))
+    expect_identical(state(obj), before)
+})
+
+test_that("a new selection forgets the names and the seed of the previous one", {
+    obj <- example_scigma_object()$clone()
+    variants <- rownames(obj$variants.filtered)
+    suppressMessages(select_variants(obj, variants[1:2]))
+    expect_null(obj$seed_log$COMPASS)
+    renamed <- obj$dna.clones
+    levels(renamed)[1] <- "BLAST"
+    obj$dna_clones_renamed <- renamed
+    suppressMessages(select_variants(obj, variants[3:4]))
+    expect_null(obj$dna_clones_renamed)
+    expect_false("BLAST" %in% levels(obj$dna.clones))
+})
+
+test_that("two alleles of one position are selected together", {
+    obj <- filtered_example()
+    dna <- obj$mae[["dna_variants"]]
+    pair <- c("chr17:7577581:A/G", "chr17:7577581:A/GT")
+    other <- setdiff(rownames(dna), pair)[1]
+    rownames(dna)[rownames(dna) == other] <- pair[2]
+    SummarizedExperiment::rowData(dna)$variant_id <- paste0("TP53:", rownames(dna))
+    obj$mae[["dna_variants"]] <- dna
+    expect_no_error(suppressMessages(select_variants(obj, pair)))
+    expect_identical(rownames(obj$variants.filtered), pair)
+})
+
+test_that("the UMAP of a large panel uses the components that exist", {
+    seurat <- example_scigma_object()$seurat_object
+    expect_identical(default_umap_dims(seurat), as.integer(nrow(seurat) - 2L))
+    fewer <- seurat
+    fewer@reductions$pca@cell.embeddings <- seurat@reductions$pca@cell.embeddings[, 1:3]
+    expect_identical(default_umap_dims(fewer), 3L)
+})
+
 test_that("a copy-number analysis that fails leaves the object as it was", {
     obj <- example_scigma_object()$clone()
     before <- state(obj)
@@ -378,7 +442,10 @@ test_that("a copy-number analysis that fails leaves the object as it was", {
         list(amp_read_depth = 1e6), list(mean_cell_read_depth = 1e6), list(amp_completeness = 100)
     )) {
         arguments <- c(list(obj = obj, diploid_reference = "clone_03", use_compass_clones = TRUE), thresholds)
-        expect_error(suppressMessages(do.call(run_cnv_analysis, arguments)), "No amplicon or no cell is left")
+        expect_error(
+            suppressWarnings(suppressMessages(do.call(run_cnv_analysis, arguments))),
+            "No amplicon or no cell is left"
+        )
         expect_identical(state(obj), before)
     }
     # A seed is recorded with the result it gave
@@ -426,6 +493,47 @@ test_that("the variants can be filtered a second time, and the annotation can be
     ids_only <- partial(vep["original_variant"])
     expect_no_error(suppressMessages(select_variants(ids_only, "chr17:7577581:A/G")))
     expect_warning(partial(transform(vep, original_variant = "none")), "`annotation` has none of the variants kept")
+    none <- data.frame(original_variant = "chr1:1:A/G", gene = "X")
+    expect_warning(unannotated <- partial(none), "`annotation` has none of the variants kept")
+
+    # A second filtering clears the failure of the first annotation
+    status <- function(obj) S4Vectors::metadata(obj$mae)$vep_status
+    expect_identical(status(unannotated), "unavailable")
+    annotated <- suppressMessages(
+        filter_annotate_variants(unannotated, min_cell_pt = 50, min_mut_cell_pt = 1, annotation = vep)
+    )
+    expect_null(status(annotated))
+
+    # The columns of the file stay when the annotation has the same names
+    rows <- as.data.frame(SummarizedExperiment::rowData(once$mae[["dna_variants"]]))
+    earlier <- transform(rows, original_variant = rownames(rows), chrom = "wrong")[1:2, ]
+    kept <- as.data.frame(SummarizedExperiment::rowData(partial(earlier)$mae[["dna_variants"]]))
+    expect_identical(kept$chrom, rows$chrom)
+    expect_identical(kept$amplicon, rows$amplicon)
+    expect_identical(kept$gene[1:2], rows$gene[1:2])
+})
+
+test_that("a new filtering does not copy the COMPASS results", {
+    vep <- readRDS(system.file("extdata", "ScIGMA_example_vep.rds", package = "ScIGMA"))
+    obj <- example_scigma_object()$clone()
+    again <- suppressMessages(filter_annotate_variants(obj, min_cell_pt = 50, min_mut_cell_pt = 1, annotation = vep))
+    expect_false(has_compass(again))
+    expect_true(has_compass(obj))
+    empty <- suppressWarnings(suppressMessages(filter_annotate_variants(obj, min_cell_pt = 100, min_mut_cell_pt = 100)))
+    expect_error(select_variants(empty, "chr17:7577581:A/G"), "No variant is left after the filters")
+})
+
+test_that("a factor names the sample and the markers, and an unused `dir` is not checked", {
+    file <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA")
+    expect_no_error(suppressMessages(read_tapestri_h5(file, sample_name = factor("s1"))))
+    expect_identical(ridge_plot_markers(c("CD11b", "CD19", "CD34"), factor(c("CD34", "CD19"))), c("CD34", "CD19"))
+    obj <- example_scigma_object()
+    archive <- tempfile(fileext = ".zip")
+    suppressMessages(save_scigma_mae(obj$mae, archive))
+    extracted <- tempfile("extracted_")
+    load_scigma_mae(archive, dir = extracted)
+    expect_no_error(load_scigma_mae(extracted, dir = NULL))
+    expect_error(load_scigma_mae(archive, dir = NULL), "`dir` must be the path of a directory")
 })
 
 test_that("a selection without any complete cell is reported", {

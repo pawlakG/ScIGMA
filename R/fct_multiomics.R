@@ -648,7 +648,8 @@ subset_clusters <- function(obj, cluster_subset = NULL, cells = NULL) {
 #' @param obj A `ScIGMA_object` with protein clusters (`seurat_clusters`).
 #' @param variant_ids Ids of the variants (row names of the DNA assays).
 #' @param use_compass Logical. Count the genotypes that COMPASS inferred (the
-#'   native calls when COMPASS has not been run, with a warning).
+#'   native calls when COMPASS has not been run, as the title says when
+#'   `show_origin` is `TRUE`).
 #' @param show_origin Logical. Split the genotypes by origin and give their source
 #'   in the title. `FALSE` draws one bar per cluster and variant with the
 #'   genotypes alone.
@@ -804,7 +805,8 @@ generate_multi_barplot_variant_genotype <- function(
 #' @param obj A `ScIGMA_object` with protein gates.
 #' @param variant_ids Ids of the variants (row names of the DNA assays).
 #' @param use_compass Logical. Count the genotypes that COMPASS inferred (the
-#'   native calls when COMPASS has not been run, with a warning).
+#'   native calls when COMPASS has not been run, as the title says when
+#'   `show_origin` is `TRUE`).
 #' @param target_gate Name of the gate, or `"All"`.
 #' @param show_origin Logical. Split the genotypes by origin and give their source
 #'   in the caption. `FALSE` draws one column per genotype, as before.

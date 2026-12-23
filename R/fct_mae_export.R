@@ -179,9 +179,6 @@ load_scigma_mae <- function(file, dir = tempfile("scigma_mae_")) {
     if (!is.character(file) || length(file) != 1L || is.na(file) || !file.exists(file)) {
         stop("`file` must be the path of an existing archive (.zip).", call. = FALSE)
     }
-    if (!is.character(dir) || length(dir) != 1L || is.na(dir) || !nzchar(dir) || utils::file_test("-f", dir)) {
-        stop("`dir` must be the path of a directory, new or empty.", call. = FALSE)
-    }
     root <- if (dir.exists(file)) file else extract_mae_archive(file, dir)
     root <- normalizePath(root)
     index <- read_mae_index(root, file)
@@ -210,6 +207,9 @@ load_scigma_mae <- function(file, dir = tempfile("scigma_mae_")) {
 #' @return `dir`; an error when `file` is not an archive or `dir` is not empty.
 #' @noRd
 extract_mae_archive <- function(file, dir) {
+    if (!is.character(dir) || length(dir) != 1L || is.na(dir) || !nzchar(dir) || utils::file_test("-f", dir)) {
+        stop("`dir` must be the path of a directory, new or empty.", call. = FALSE)
+    }
     entries <- tryCatch(zip::zip_list(file)$filename, error = function(e) character())
     if (!mae_archive_index %in% entries) {
         stop_not_mae_archive(file)

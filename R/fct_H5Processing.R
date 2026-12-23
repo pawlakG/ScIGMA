@@ -306,6 +306,7 @@ read_tapestri_h5 <- function(
     if (!is.character(filepath) || length(filepath) != 1L || !utils::file_test("-f", filepath)) {
         stop("`filepath` must be the path of an existing .h5 file.", call. = FALSE)
     }
+    sample_name <- factor_labels(sample_name)
     if (!is.atomic(sample_name) || length(sample_name) != 1L || is.na(sample_name) ||
         is.logical(sample_name) || !nzchar(sample_name)) {
         stop("`sample_name` must be a single name.", call. = FALSE)

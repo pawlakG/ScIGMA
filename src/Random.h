@@ -11,8 +11,13 @@
 
 #include <cstdint>
 #include <random>
+#include <type_traits>
 
-// One engine per thread.
+// One engine per thread. Nothing must be destroyed when a thread ends (see ChainLog.h).
+static_assert(
+    std::is_trivially_destructible<std::mt19937_64>::value,
+    "a thread_local engine must not need a destructor"
+);
 inline std::mt19937_64& scigma_engine() {
     static thread_local std::mt19937_64 engine;
     return engine;

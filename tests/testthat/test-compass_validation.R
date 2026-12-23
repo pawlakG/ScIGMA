@@ -37,10 +37,10 @@ test_that("run_compass_mcmc() refuses them too, for the background job", {
     expect_error(run(patient_sex = "unknown"), "`patient_sex` must be")
 })
 
-# Direct call of the C++ function, with valid arguments except those given
-call_cpp <- function(...) {
+# Valid arguments of the C++ function
+cpp_arguments <- function() {
     inputs <- synthetic_compass_inputs()
-    args <- list(
+    list(
         ref_counts = inputs$variant_matrices$REF,
         alt_counts = inputs$variant_matrices$ALT,
         genotypes = inputs$variant_matrices$GT,
@@ -54,6 +54,11 @@ call_cpp <- function(...) {
         output_prefix = tempfile("compass_cpp_"),
         n_chains = 1L, chain_length = 10L, use_cna = TRUE, sex = "female", seed = 1L
     )
+}
+
+# Direct call of the C++ function, with valid arguments except those given
+call_cpp <- function(...) {
+    args <- cpp_arguments()
     changed <- list(...)
     args[names(changed)] <- changed
     utils::capture.output(status <- do.call(run_compass_inference_cpp, args))
@@ -122,4 +127,21 @@ test_that("a run does not change the OpenMP setting of the session, and respects
         env = c(callr::rcmd_safe_env(), OMP_NUM_THREADS = "1")
     )
     expect_identical(threads, 1L)
+})
+
+test_that("runs with more, then fewer chains follow each other in a session", {
+    # OpenMP ends the threads that it no longer needs, which stopped R under Windows
+    # (x86_64). In a new process, so that a crash is a failure of this test only.
+    status <- callr::r(
+        function(dev_path, args) {
+            if (is.null(dev_path)) loadNamespace("ScIGMA") else pkgload::load_all(dev_path, quiet = TRUE)
+            vapply(c(3L, 2L, 1L, 4L, 2L), function(n_chains) {
+                args$n_chains <- n_chains
+                utils::capture.output(status <- do.call(asNamespace("ScIGMA")$run_compass_inference_cpp, args))
+                status
+            }, integer(1))
+        },
+        args = list(dev_path = scigma_dev_path(), args = cpp_arguments())
+    )
+    expect_identical(status, rep(0L, 5))
 })

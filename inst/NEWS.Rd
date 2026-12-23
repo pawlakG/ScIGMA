@@ -27,6 +27,8 @@
     \item Only shiny is still imported as a whole package; the functions of the
       others are imported one by one. InteractiveComplexHeatmap, which was
       not used, is no longer a dependency.
+    \item The Help page on the exports is shorter: which format to choose and how
+      to open it. The names of the genotype origin fields are in the vignette.
   }
 }
 

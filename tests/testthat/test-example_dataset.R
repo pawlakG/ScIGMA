@@ -112,14 +112,9 @@ test_that("the card is in the Download tab before a file is loaded and after", {
     expect_false(grepl("scigma-example-dataset", rendered$loaded, fixed = TRUE))
 })
 
-test_that("the Help names the example dataset", {
+test_that("the Help says where the example dataset is", {
     words <- html_words(as.character(mod_help_panel_ui("help")))
-    for (phrase in c(
-        "Example dataset:", "1,313 cells, 27,719 variants, 57.7 MB, CC BY-SA 4.0",
-        "10.5281/zenodo.24992360", "check it against the MD5 shown in the card"
-    )) {
-        expect_true(grepl(phrase, words, fixed = TRUE), info = phrase)
-    }
+    expect_match(words, "An example dataset is offered at the bottom of the Download tab", fixed = TRUE)
 })
 
 # This check needs the source tree: README.md is not next to the tests of an installed or checked package

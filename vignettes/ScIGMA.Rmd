@@ -399,6 +399,12 @@ session: every parameter that was set, the gates with their cells, the history o
 the steps, the results per cell and the script `reproduce.R`, which runs the steps
 again from the `.h5` file and compares its results with those of the application.
 
+After COMPASS, these exports also carry the origin of the genotypes. The Seurat
+object has an assay `DNA_Origin` (0 not inferred, 1 native, 2 imputed) next to
+`DNA_Imputed`, and the cell metadata give `Genotypes_Native`, `Genotypes_Imputed`
+and `Pct_Native`. The flat tables give `matrix_dna_genotypes_origin.csv` and
+`clone_native_support.csv`, and their `run_info.txt` defines the origins.
+
 # Session information
 
 ```{r session-info}

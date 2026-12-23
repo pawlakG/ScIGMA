@@ -8,6 +8,8 @@ on:
   push:
     branches:
       - ci-runiverse
+    paths-ignore: # the other tests of this branch
+      - '.github/**'
 
 jobs:
   build:

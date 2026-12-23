@@ -293,8 +293,8 @@ int run_compass_inference_cpp(
 #pragma omp parallel for num_threads(n_threads)
 #endif
         for ( int i = 0; i < n_chains; i++ ) {
+            ChainLog log; // receives the messages of this chain
             try {
-                scigma_take_log(); // drop what an earlier chain of this thread left
                 // Seed the generator of the thread running this chain. This must come
                 // before the Inference constructor, which already draws random numbers.
                 scigma_seed(
@@ -313,7 +313,7 @@ int run_compass_inference_cpp(
             } catch ( ... ) {
                 chain_errors[i] = std::current_exception();
             }
-            chain_messages[i] = scigma_take_log();
+            chain_messages[i] = log.text();
         }
 
         for ( int i = 0; i < n_chains; i++ ) {
@@ -328,8 +328,11 @@ int run_compass_inference_cpp(
 
         const int best_score_index = select_best_chain(results);
 
-        best_trees[best_score_index].to_dot(output_prefix, true);
-        Rcpp::Rcout << scigma_take_log();
+        {
+            ChainLog log;
+            best_trees[best_score_index].to_dot(output_prefix, true);
+            Rcpp::Rcout << log.text();
+        }
 
         // Score of the best tree of each chain (total, likelihood, prior): the convergence
         // of the chains can be judged from it; the selected chain gave the files above

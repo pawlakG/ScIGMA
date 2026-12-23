@@ -476,7 +476,7 @@ filter_annotate_variants <- function(
 
     vaf_mtx <- SummarizedExperiment::assay(obj$mae[["dna_variants"]], "vaf")
 
-    mutated_cells_count <- DelayedMatrixStats::rowSums2(vaf_mtx > 0)
+    mutated_cells_count <- DelayedArray::rowSums(vaf_mtx > 0)
 
     total_cells <- ncol(vaf_mtx)
 

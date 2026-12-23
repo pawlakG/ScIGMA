@@ -53,7 +53,6 @@ Imports:
     config (>= 0.3.2),
     data.table (>= 1.18.4),
     DelayedArray (>= 0.38.2),
-    DelayedMatrixStats (>= 1.34.0),
     DiagrammeR (>= 1.0.12),
     DiagrammeRsvg (>= 0.1),
     dplyr (>= 1.2.1),

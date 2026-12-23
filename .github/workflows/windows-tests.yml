@@ -2,10 +2,7 @@
 # ChainLog.h. Branch ci-runiverse only.
 name: Windows tests
 
-on:
-  push:
-    branches:
-      - ci-runiverse
+on: workflow_dispatch # the question is answered, run by hand if needed
 
 permissions:
   contents: read

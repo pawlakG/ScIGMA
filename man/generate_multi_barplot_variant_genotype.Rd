@@ -19,7 +19,8 @@ generate_multi_barplot_variant_genotype(
 \item{variant_ids}{Ids of the variants (row names of the DNA assays).}
 
 \item{use_compass}{Logical. Count the genotypes that COMPASS inferred (the
-native calls when COMPASS has not been run, with a warning).}
+native calls when COMPASS has not been run, as the title says when
+\code{show_origin} is \code{TRUE}).}
 
 \item{show_origin}{Logical. Split the genotypes by origin and give their source
 in the title. \code{FALSE} draws one bar per cluster and variant with the

@@ -17,7 +17,11 @@
 #' `obj$dna.clones` and `obj$dna.clones_pre_compass` (the clones of each cell,
 #' a named factor) and `obj$dna_clone_colors`. [run_compass_inference()] then
 #' imputes the missing genotypes of these variants. The results of a previous
-#' selection (COMPASS genotypes, ploidy of the clones) are removed from the object.
+#' selection (COMPASS genotypes, ploidy of the clones) are removed from the object,
+#' unless the same variants are selected again.
+#'
+#' The cells that COMPASS left out as doublets are not restored: to select variants
+#' on all the cells, run [read_tapestri_h5()] and [filter_annotate_variants()] again.
 #'
 #' @param obj A `ScIGMA_object` whose variants were filtered and annotated with
 #'   [filter_annotate_variants()]. It is modified in place (R6 reference
@@ -60,7 +64,40 @@ select_variants <- function(obj, variant_ids) {
     }
     selected <- annotation[unique(position), , drop = FALSE] # a variant given twice counts once
     selected$label <- paste(selected$protein, selected$cdna, sep = " / ")
-    drop_clone_results(obj)
+    targets <- if (has_compass(obj)) S4Vectors::metadata(obj$mae)$compass$target_variants
+    same_compass <- !is.null(targets) && setequal(rownames(selected), targets)
+    if (same_compass && !is.null(obj$dna.clones) && identical(rownames(obj$variants.filtered), rownames(selected))) {
+        message("These variants are already selected: the COMPASS results and the clones are kept.")
+        return(invisible(obj))
+    }
+    clones <- undo_on_error(obj, selection_fields, {
+        drop_clone_results(obj, keep_compass = same_compass)
+        set_selected_variants(obj, selected)
+    })
+    if (length(clones) == 0L && !same_compass) {
+        warning(
+            "No cell has a native genotype for all the variants selected: there is no native clone. ",
+            "Select fewer variants, or run `run_compass_inference()`.",
+            call. = FALSE
+        )
+    }
+    invisible(obj)
+}
+
+# Fields of the object that a selection of variants changes
+selection_fields <- c(
+    "mae", "variants.filtered", "dna.clones", "dna.clones_pre_compass", "dna_clones_renamed", "dna_clone_colors",
+    "dna_clone_names", "cnv.active.clones", "ploidy.mtx", "seed_log"
+)
+
+#' Store the selected variants and the clones that they define
+#'
+#' @param obj A `ScIGMA_object`, modified in place. When it holds COMPASS genotypes, they are those of `selected`
+#'   (an object reloaded with [load_scigma_mae()]): its clones are then those of COMPASS.
+#' @param selected Rows of the annotation, with a `label`.
+#' @return The native clones, a named factor.
+#' @noRd
+set_selected_variants <- function(obj, selected) {
     obj$variants.filtered <- selected
     build_native_clones(obj, selected)
     # The clones of the native calls are those of the DNA heatmap, drawn with the selection
@@ -73,14 +110,10 @@ select_variants <- function(obj, variant_ids) {
     obj$dna.clones <- clones
     obj$dna.clones_pre_compass <- clones
     obj$dna_clone_colors <- generate_clone_palette(clones)
-    if (length(clones) == 0L) {
-        warning(
-            "No cell has a native genotype for all the variants selected: there is no native clone. ",
-            "Select fewer variants, or run `run_compass_inference()`.",
-            call. = FALSE
-        )
+    if (has_compass(obj)) {
+        set_compass_clones(obj, S4Vectors::metadata(obj$mae)$compass$target_variants)
     }
-    invisible(obj)
+    clones
 }
 
 #' Remove the results that rest on the clones of the previous selection
@@ -89,13 +122,16 @@ select_variants <- function(obj, variant_ids) {
 #' kept, they would be shown as those of the new clones.
 #'
 #' @param obj A `ScIGMA_object`, modified in place.
+#' @param keep_compass Logical. COMPASS was run on the new selection: its genotypes stay.
 #' @return The object, invisibly.
 #' @noRd
-drop_clone_results <- function(obj) {
-    if (has_compass(obj)) {
+drop_clone_results <- function(obj, keep_compass = FALSE) {
+    if (has_compass(obj) && !keep_compass) {
         message("The COMPASS results of the previous selection are removed.")
         drop_compass_results(obj)
+        obj$seed_log$COMPASS <- NULL
     }
+    obj$dna_clones_renamed <- NULL
     obj$cnv.active.clones <- NULL
     obj$ploidy.mtx <- NULL
     invisible(obj)
@@ -123,7 +159,14 @@ cnv_analysis_clones <- function(obj, use_compass_clones, diploid_reference, excl
         # "small", the default, is accepted when no clone is small
         check_strings(exclude_clone, "exclude_clone", choices = unique(c(known, "small")), what = "clone")
     }
-    check_strings(diploid_reference, "diploid_reference", choices = setdiff(known, exclude_clone), what = "clone")
+    if (identical(diploid_reference, exclude_clone)) {
+        stop(
+            "`diploid_reference` and `exclude_clone` are the same clone (", diploid_reference,
+            "): the reference cannot be left out.",
+            call. = FALSE
+        )
+    }
+    check_strings(diploid_reference, "diploid_reference", choices = known, what = "clone")
     clones
 }
 
@@ -324,14 +367,17 @@ run_protein_pca <- function(
         check_number(asinh_cofactor, "asinh_cofactor", positive = TRUE)
     }
     seed <- scigma_seed(seed)
-    rownames(obj$mae[["proteins"]]) <- sanitize_protein_markers(rownames(obj$mae[["proteins"]]))
-    # protein_run_pca() returns the Seurat object; the application also gives it a progress function
-    obj$seurat_object <- muffle_seurat_fit_warnings(protein_run_pca(
-        obj,
-        norm_method = norm_method,
-        asinh_cofactor = asinh_cofactor,
-        seed = seed
-    ))
+    # The normalized counts and the PCA are those of the same run, also when a step fails
+    undo_on_error(obj, c("mae", "seurat_object", "seed_log"), {
+        rownames(obj$mae[["proteins"]]) <- sanitize_protein_markers(rownames(obj$mae[["proteins"]]))
+        # protein_run_pca() returns the Seurat object; the application also gives it a progress function
+        obj$seurat_object <- muffle_seurat_fit_warnings(protein_run_pca(
+            obj,
+            norm_method = norm_method,
+            asinh_cofactor = asinh_cofactor,
+            seed = seed
+        ))
+    })
     invisible(obj)
 }
 
@@ -346,7 +392,8 @@ run_protein_pca <- function(
 #' @param features Character vector of the markers to build the UMAP on (two or
 #'   more), or `NULL` to use the first `dims` principal components.
 #' @param dims Number of principal components used when `features` is `NULL`, from
-#'   2 to the number of components (all but two of the markers by default).
+#'   2 to the number of components (by default all but two of the markers, 50 at
+#'   most).
 #' @param n_neighbors Number, from 2 to the number of cells. Size of the
 #'   neighbourhood.
 #' @param min_dist Numeric, at least 0. Minimum distance between points in the
@@ -397,7 +444,7 @@ run_protein_umap <- function(
         )
     } else {
         if (is.null(dims)) {
-            dims <- nrow(obj$seurat_object) - 2L
+            dims <- default_umap_dims(obj$seurat_object)
         }
         obj$seurat_object <- Seurat::RunUMAP(
             obj$seurat_object,
@@ -410,6 +457,15 @@ run_protein_umap <- function(
     }
     scigma_log_seed("UMAP", seed, obj)
     invisible(obj)
+}
+
+#' Number of principal components of a UMAP by default
+#'
+#' @param seurat The Seurat object of the proteins, with its PCA (50 components at most).
+#' @return An integer.
+#' @noRd
+default_umap_dims <- function(seurat) {
+    as.integer(min(nrow(seurat) - 2L, ncol(seurat@reductions$pca@cell.embeddings)))
 }
 
 #' Set the manual gates of the proteins

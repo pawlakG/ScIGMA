@@ -153,6 +153,7 @@ ridge_plot_markers <- function(available, markers = NULL, max_markers = 20L) {
     if (is.null(markers) || length(markers) == 0L) {
         return(utils::head(available, max_markers))
     }
+    markers <- factor_labels(markers)
     unknown <- setdiff(markers, available)
     if (length(unknown) > 0L) {
         stop("Unknown protein markers: ", paste(unknown, collapse = ", "), call. = FALSE)

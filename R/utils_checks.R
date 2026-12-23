@@ -120,6 +120,40 @@ factor_labels <- function(x) {
     if (is.factor(x)) as.character(x) else x
 }
 
+#' Check values typed in the application, before a step that is not run by scigma_run_step()
+#'
+#' @param checks Calls of the check functions. A numeric input can be empty, or out of its bounds when it is typed.
+#' @return `TRUE`, or `FALSE` after a notification with the message of the first check that fails.
+#' @noRd
+input_accepted <- function(checks) {
+    tryCatch(
+        {
+            force(checks)
+            TRUE
+        },
+        error = function(e) {
+            shiny::showNotification(conditionMessage(e), type = "error")
+            FALSE
+        }
+    )
+}
+
+#' Run a step that changes the object, and undo the changes when it fails
+#'
+#' @param obj A `ScIGMA_object`, modified in place by `expr`.
+#' @param fields Names of the fields that `expr` may change.
+#' @param expr Expression, evaluated in the calling function.
+#' @return The value of `expr`.
+#' @noRd
+undo_on_error <- function(obj, fields, expr) {
+    saved <- mget(fields, envir = obj)
+    done <- FALSE
+    on.exit(if (!done) for (field in fields) assign(field, saved[[field]], envir = obj))
+    value <- force(expr)
+    done <- TRUE
+    value
+}
+
 #' Check the thresholds of the filter of the variants
 #'
 #' The application calls it before it removes the results of the previous filter.
@@ -192,6 +226,12 @@ check_variants <- function(obj, x, name, several = FALSE, use_compass = FALSE) {
 #' @return `obj`, invisibly; an error when [filter_annotate_variants()] was not run.
 #' @noRd
 check_annotated_variants <- function(obj) {
+    if (nrow(obj$mae[["dna_variants"]]) == 0L) {
+        stop(
+            "No variant is left after the filters: use less strict thresholds in `filter_annotate_variants()`.",
+            call. = FALSE
+        )
+    }
     annotation <- colnames(SummarizedExperiment::rowData(obj$mae[["dna_variants"]]))
     if (!all(c("gene", "variant_id") %in% annotation)) {
         stop("Filter and annotate the variants first, see `filter_annotate_variants()`.", call. = FALSE)

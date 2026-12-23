@@ -26,6 +26,9 @@
     \item \code{select_variants()} removes the COMPASS genotypes and the ploidy
       of the previous selection, which a script could otherwise show as those
       of the new clones (the application already removed the COMPASS genotypes).
+      They stay when the same variants are selected again, which also gives its
+      clones back to an object reloaded with \code{load_scigma_mae()}.
+      \code{filter_annotate_variants()} no longer copies the COMPASS genotypes.
       \code{run_cnv_analysis()} changes the object only when it succeeds, and
       a seed is recorded with the result that it gave, not before.
     \item \code{filter_annotate_variants()} can be run again on filtered
@@ -35,7 +38,13 @@
       \code{clone} is not given, as documented (it gave an error), and takes
       \code{projection_type = "Genes"} for \code{"Genes+amplicons"} (it was
       drawn by position). \code{select_variants()} accepts a variant given
-      twice.
+      twice, and \code{run_protein_umap()} counts a marker given twice once.
+    \item \code{run_protein_umap()} works by default with more than 52 markers
+      (it asked for more principal components than the 50 computed), and two
+      alternative alleles of one position, such as \code{A/G} and \code{A/GT},
+      can be selected together.
+    \item In the Protein tab, an empty or negative parameter of the UMAP or of
+      the clustering gives a message; it ended the session.
     \item ScIGMA no longer changes the options of the R session: the upload
       limit of 2 GB is set while the application runs only, and a limit set
       by the user is kept; the NSP normalization restores the progress bar
@@ -54,6 +63,9 @@
       not used, is no longer a dependency.
     \item DelayedMatrixStats is no longer a dependency: the sums of rows and
       columns use DelayedArray, with the same results.
+    \item The servers of the Protein and multi-omics tabs are split into
+      functions, one file per section of the interface. The application
+      behaves as before.
     \item The Help page on the exports is shorter: which format to choose and how
       to open it. The names of the genotype origin fields are in the vignette.
   }

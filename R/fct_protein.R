@@ -175,7 +175,7 @@ plot_protein_barplot <- function(obj, title = "Protein Percentage Distribution")
 
     protein_barplot_df <- data.frame(
         protein = rownames(ptn_mtx),
-        percent = round(DelayedMatrixStats::rowSums2(ptn_mtx) / sum(ptn_mtx), 5) * 100
+        percent = round(DelayedArray::rowSums(ptn_mtx) / sum(ptn_mtx), 5) * 100
     )
 
     protein_barplot <- protein_barplot_df |>
@@ -222,7 +222,7 @@ normalize_protein_dsb <- function(obj, min_bg_counts = 10, max_bg_counts = 500) 
         stop("Empty drops matrix is not available for DSB normalization.")
     }
     
-    drop_sums <- DelayedMatrixStats::colSums2(empty_mtx_delayed)
+    drop_sums <- DelayedArray::colSums(empty_mtx_delayed)
     valid_empty_barcodes <- colnames(empty_mtx_delayed)[drop_sums > min_bg_counts & drop_sums < max_bg_counts]
     
     if (length(valid_empty_barcodes) == 0) {

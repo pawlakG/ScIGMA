@@ -94,7 +94,6 @@ resolve_filter_block_cells <- function(block_cells, num_variants) {
 # the call masking (mask_variant_calls()) and the prevalence filters of the variants and of the cells. ScIGMA
 # reads the HDF5-backed matrices by blocks of cells and adds the pre-selection of variants.
 #' @importFrom SummarizedExperiment assay assay<-
-#' @importFrom DelayedMatrixStats rowSums2 colSums2
 #' @importFrom DelayedArray realize
 filter_variant_ScIGMA_mae <- function(
     obj,

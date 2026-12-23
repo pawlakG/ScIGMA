@@ -33,13 +33,13 @@ reference_filter_variants <- function(
     num_variants <- nrow(gt_mtx)
     num_cells <- ncol(gt_mtx)
     gt_mtx_realized <- DelayedArray::realize(gt_mtx)
-    cell_cover_per_variant <- DelayedMatrixStats::rowSums2(gt_mtx_realized != 3L)
-    mut_cells_per_variant <- DelayedMatrixStats::rowSums2(
+    cell_cover_per_variant <- DelayedArray::rowSums(gt_mtx_realized != 3L)
+    mut_cells_per_variant <- DelayedArray::rowSums(
         (gt_mtx_realized == 1L) | (gt_mtx_realized == 2L)
     )
     variant_keep_tf <- (cell_cover_per_variant > num_cells * (min.cell.pt / 100)) &
         (mut_cells_per_variant > num_cells * (min.mut.cell.pt / 100))
-    cell_keep_tf <- DelayedMatrixStats::colSums2(gt_mtx_realized != 3L) >
+    cell_keep_tf <- DelayedArray::colSums(gt_mtx_realized != 3L) >
         num_variants * (min.cell.pt / 100)
 
     mae_filtered <- obj$mae[, cell_keep_tf, drop = FALSE]

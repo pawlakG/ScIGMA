@@ -134,7 +134,7 @@ mod_download_panel_server <- function(id, ScIGMA_data) {
                                         shiny::column(
                                             8,
                                             shiny::h4(shiny::icon("database"), " MultiAssayExperiment (.zip)"),
-                                            shiny::p("The native Bioconductor format. The archive contains the raw and processed matrices exactly as managed in the ScIGMA backend, and does not need the H5 file. Read it in R, without extracting it, with ScIGMA::load_scigma_mae().", class = "text-muted")
+                                            shiny::p("The archive contains the raw and processed matrices, and does not need the H5 file. Read it in R, without extracting it, with ScIGMA::load_scigma_mae().", class = "text-muted")
                                         ),
                                         shiny::column(
                                             4,

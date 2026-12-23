@@ -119,7 +119,7 @@ plot_fig_protein_biplot_gating <- function(ScIGMA_obj, params) {
         yvar = "CD33",
         logx = TRUE, # Applique log1p pour gérer les outliers de distribution
         logy = TRUE,
-        color_genotype = c("1"), # Met en évidence le clone 1 (les autres sont en gris transparent au fond)
+        color_genotype = "clone_01", # Met en évidence le clone 1 (les autres sont en gris transparent au fond)
         title = "Biplot Immunophénotypique CD19 vs CD33",
         min_native_pct = params$native_support$min_pct
     )

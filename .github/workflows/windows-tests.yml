@@ -35,6 +35,8 @@ jobs:
           p <- trimws(sub("\\(.*", "", trimws(unlist(strsplit(d, ",")))))
           options(repos = c("https://bioc.r-universe.dev", "https://cran.r-universe.dev", "https://packagemanager.posit.co/cran/latest"), timeout = 600)
           install.packages(setdiff(c(p, "Rcpp", "dsb"), rownames(installed.packages())), type = "binary", quiet = TRUE)
+          e <- setdiff(grep("^EnsDb", p, value = TRUE), rownames(installed.packages()))
+          install.packages(e, repos = "https://bioconductor.org/packages/3.24/data/annotation", type = "source", quiet = TRUE)
           missing <- setdiff(p, rownames(installed.packages())); if (length(missing)) stop("missing: ", toString(missing))
       - name: Run the tests
         shell: bash

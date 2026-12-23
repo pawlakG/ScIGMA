@@ -33,7 +33,7 @@ jobs:
         run: |
           d <- read.dcf("DESCRIPTION", c("Imports", "Suggests"))
           p <- trimws(sub("\\(.*", "", trimws(unlist(strsplit(d, ",")))))
-          options(repos = c("https://bioc.r-universe.dev", "https://cran.r-universe.dev", getOption("repos")), timeout = 600)
+          options(repos = c("https://bioc.r-universe.dev", "https://cran.r-universe.dev", "https://packagemanager.posit.co/cran/latest"), timeout = 600)
           install.packages(setdiff(c(p, "Rcpp", "dsb"), rownames(installed.packages())), type = "binary", quiet = TRUE)
           missing <- setdiff(p, rownames(installed.packages())); if (length(missing)) stop("missing: ", toString(missing))
       - name: Run the tests
@@ -43,4 +43,4 @@ jobs:
           git worktree add "$RUNNER_TEMP/src" ${{ matrix.commit }}
           rm -f "$RUNNER_TEMP/src/.Rprofile"
           R CMD INSTALL --no-docs --no-multiarch "$RUNNER_TEMP/src" > install.log 2>&1 || { tail -30 install.log; exit 1; }
-          cd "$RUNNER_TEMP/src" && Rscript --no-init-file ../windows_tests.R
+          cd "$RUNNER_TEMP/src" && NOT_CRAN=false Rscript --no-init-file ../windows_tests.R

@@ -26,8 +26,24 @@ test_that("a heterozygous call below the VAF threshold is masked, one at or abov
     expect_identical(as.vector(calls$vaf), c(-1, -1, 30, 60))
 })
 
+# The code of a module server: the server, and the functions named with `prefix` that it calls,
+# directly or through one another (a function that nothing calls is not part of it)
+module_server_code <- function(server, prefix) {
+    namespace <- asNamespace("ScIGMA")
+    parts <- grep(paste0("^", prefix), ls(namespace), value = TRUE)
+    parts <- parts[vapply(parts, function(name) is.function(namespace[[name]]), logical(1))]
+    read <- character(0)
+    to_read <- server
+    while (length(to_read) > 0L) {
+        read <- c(read, to_read)
+        called <- unlist(lapply(to_read, function(name) all.names(body(namespace[[name]]))))
+        to_read <- setdiff(intersect(parts, called), read)
+    }
+    paste(unlist(lapply(read, function(name) deparse(namespace[[name]]))), collapse = "\n")
+}
+
 test_that("the gating message names the scADT-seq Gating tab", {
-    body <- paste(deparse(mod_analysis_Protein_server), collapse = "\n")
+    body <- module_server_code("mod_analysis_Protein_server", "protein_")
     expect_match(body, "Please create and save gates in the scADT-seq Gating tab.", fixed = TRUE)
     expect_false(grepl("Bi-plot tab", body, fixed = TRUE))
     # The tab, rendered by the same server, carries that title

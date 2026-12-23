@@ -7,8 +7,8 @@
 #' @noRd
 #'
 #' @importFrom shiny NS tagList
-#' @import waiter
-#' @import shinybusy
+#' @importFrom waiter Waiter spin_3 spin_double_bounce spin_loaders transparent use_waiter
+#' @importFrom shinybusy add_busy_spinner
 mod_analysis_overview_ui <- function(id) {
     ns <- NS(id)
     ## Add a spinner
@@ -66,9 +66,9 @@ mod_analysis_overview_ui <- function(id) {
 #' analysis_right_overview Server Functions
 #'
 #' @noRd
-#' @import tools
-#' @import Seurat
-#' @import MultiAssayExperiment
+#' @importFrom tools file_path_sans_ext
+#' @importFrom Seurat RunUMAP
+#' @importFrom MultiAssayExperiment colnames colnames<- rownames
 mod_analysis_overview_server <- function(id, ScIGMA_data) {
     moduleServer(id, function(input, output, session) {
         ns <- session$ns

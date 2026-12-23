@@ -160,5 +160,8 @@ if (!is.null(expected) && !is.null(reproduced)) {
     print(comparison, row.names = FALSE)
 }
 utils::write.csv(reproduced, file.path(out, "cell_results_reproduced.csv"), row.names = FALSE)
+# The whole object: its matrices are still read from the .h5 file, which must stay where it is
 saveRDS(obj, file.path(out, "scigma_object.rds"))
+# The data and the results on the cells, without the .h5 file: ScIGMA::load_scigma_mae()
+ScIGMA::save_scigma_mae(obj$mae, file.path(out, "scigma_mae.zip"))
 message("Done: ", normalizePath(out))

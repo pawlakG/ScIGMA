@@ -316,7 +316,7 @@ normalize_cnv_counts <- function(counts, ref_cells) {
 #'   the amplicons are gained, and 1.89 when a quarter are). Amplicons whose
 #'   median is zero in the reference clone have no defined ratio and are
 #'   \code{NA}.
-#' @import tibble
+#' @importFrom tibble column_to_rownames rownames_to_column
 #'
 #' @param filtered_data A list containing the CNV matrix under
 #'   `$filtered_cnv_mtx` (amplicons x cells).

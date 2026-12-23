@@ -1,6 +1,6 @@
 # ScIGMA <img src="inst/app/www/logo_hex.png" align="right" width="150"/>
 
-![Version](https://img.shields.io/badge/version-0.99.21-blue)
+![Version](https://img.shields.io/badge/version-0.99.23-blue)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 [![Dataset DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24992360.svg)](https://doi.org/10.5281/zenodo.24992360)
 
@@ -130,6 +130,13 @@ obj <- run_protein_pca(obj, norm_method = "NSP", seed = 42)
 obj <- run_protein_umap(obj, seed = 42)
 obj <- run_protein_clustering(obj, resolution = 0.2, seed = 42)
 generate_multi_umap_dna_clones(obj)
+```
+
+The data of an analysis are saved, and read again in another session or on another computer, with:
+
+```r
+save_scigma_mae(obj$mae, "my_analysis.zip")   # also the MultiAssayExperiment of the Download tab
+mae <- load_scigma_mae("my_analysis.zip")     # reads the .zip directly, without the .h5 file
 ```
 
 ### Protocol Overview

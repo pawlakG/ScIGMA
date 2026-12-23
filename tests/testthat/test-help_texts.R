@@ -90,3 +90,34 @@ test_that("the help and the documentation say how to keep a rare subclone", {
     text <- paste(utils::capture.output(tools::Rd2txt(rd, options = list(underline_titles = FALSE))), collapse = " ")
     expect_match(gsub("\\s+", " ", text), "to look for rare subclones", fixed = TRUE)
 })
+
+test_that("the help and the Download tab say the same about the MultiAssayExperiment", {
+    help <- rendered_text(mod_help_panel_ui("help"))
+    for (phrase in c(
+        "MultiAssayExperiment (.zip):", "Do not extract it", "ScIGMA::load_scigma_mae(",
+        "the .h5 file is not needed"
+    )) {
+        expect_true(grepl(phrase, help, fixed = TRUE), info = phrase)
+    }
+    run_download(origin_module_object(), function(env) {
+        panel <- rendered_text(with(env, output$download_main_ui)$html)
+        expect_match(panel, "MultiAssayExperiment (.zip)", fixed = TRUE)
+        expect_match(panel, "ScIGMA::load_scigma_mae()", fixed = TRUE)
+        expect_no_match(panel, "MultiAssayExperiment (.rds)", fixed = TRUE)
+    })
+})
+
+test_that("the help on the exports is short and names every format of the Download tab", {
+    help <- rendered_text(mod_help_panel_ui("help"))
+    section <- sub("Fig. 13.*", "", sub(".*Exporting Results", "", help))
+    expect_lt(lengths(strsplit(trimws(section), " ", fixed = TRUE)), 150)
+    run_download(origin_module_object(), function(env) {
+        panel <- rendered_text(with(env, output$download_main_ui)$html)
+        for (format in c(
+            "Seurat object (.rds)", "MultiAssayExperiment (.zip)", "Flat tables (.zip)", "Reproducibility archive (.zip)"
+        )) {
+            expect_true(grepl(format, section, fixed = TRUE), info = format)
+            expect_true(grepl(tolower(format), tolower(panel), fixed = TRUE), info = format)
+        }
+    })
+})

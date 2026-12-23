@@ -261,11 +261,12 @@
 #' ScIGMA reads the matrices lazily into a `MultiAssayExperiment` and adds the
 #' empty droplets.
 #'
+#' The functions that later process these matrices block by block use the block
+#' size of the session, see [DelayedArray::setAutoBlockSize()].
+#'
 #' @param filepath Path of the `.h5` file.
 #' @param sample_name Name of the sample, kept in the object.
 #' @param omic_type `"DNA+protein"` (default) or `"DNA"` to skip the proteins.
-#' @param block.size Size in bytes of the blocks in which the lazy matrices are
-#'   processed (`DelayedArray.block.size`).
 #' @return A `ScIGMA_object`, see [ScIGMA_object].
 #' @examples
 #' example_file <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA")
@@ -275,13 +276,10 @@
 read_tapestri_h5 <- function(
     filepath,
     sample_name,
-    omic_type = c("DNA+protein", "DNA"),
-    block.size = 100e6
+    omic_type = c("DNA+protein", "DNA")
 ) {
     omic_type <- match.arg(omic_type)
     stopifnot(file.exists(filepath))
-
-    options(DelayedArray.block.size = block.size)
 
     if (omic_type == "DNA+protein") {
         proteins <- .h5read_char(filepath, "/assays/protein_read_counts/ca/id")

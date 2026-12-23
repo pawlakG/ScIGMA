@@ -229,7 +229,6 @@ mod_analysis_DNA_ui <- function(id) {
 #' @noRd
 #'
 #'
-#' @import InteractiveComplexHeatmap
 #' @importFrom ComplexHeatmap draw
 #' @importFrom forcats fct_recode
 mod_analysis_DNA_server <- function(id, ScIGMA_data) {

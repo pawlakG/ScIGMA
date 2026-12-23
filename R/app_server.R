@@ -2,12 +2,10 @@
 #' @param input,output,session Internal parameters for {shiny}.
 #'     DO NOT REMOVE.
 #' @import shiny
-#' @import gargoyle
+#' @importFrom bslib nav_hide nav_show
+#' @importFrom gargoyle init on trigger watch
 #' @noRd
 app_server <- function(input, output, session) {
-    # Your application server logic
-    options(shiny.maxRequestSize = 2048 * 1024^2)
-
     nav_hide(id = "tabs_analysis_inner", target = "tab_protein")
     nav_hide(id = "tabs_analysis_inner", target = "tab_multi_omics")
 

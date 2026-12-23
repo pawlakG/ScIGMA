@@ -4,12 +4,7 @@
 \alias{read_tapestri_h5}
 \title{Read a Tapestri HDF5 file}
 \usage{
-read_tapestri_h5(
-  filepath,
-  sample_name,
-  omic_type = c("DNA+protein", "DNA"),
-  block.size = 1e+08
-)
+read_tapestri_h5(filepath, sample_name, omic_type = c("DNA+protein", "DNA"))
 }
 \arguments{
 \item{filepath}{Path of the \code{.h5} file.}
@@ -17,9 +12,6 @@ read_tapestri_h5(
 \item{sample_name}{Name of the sample, kept in the object.}
 
 \item{omic_type}{\code{"DNA+protein"} (default) or \code{"DNA"} to skip the proteins.}
-
-\item{block.size}{Size in bytes of the blocks in which the lazy matrices are
-processed (\code{DelayedArray.block.size}).}
 }
 \value{
 A \code{ScIGMA_object}, see \link{ScIGMA_object}.
@@ -46,6 +38,9 @@ optima package (Pei, Griffard et al., Bioinformatics 2023,
 doi:10.1093/bioinformatics/btad611; MIT licence, see the file COPYRIGHTS).
 ScIGMA reads the matrices lazily into a \code{MultiAssayExperiment} and adds the
 empty droplets.
+
+The functions that later process these matrices block by block use the block
+size of the session, see \code{\link[DelayedArray:setAutoBlockSize]{DelayedArray::setAutoBlockSize()}}.
 }
 \examples{
 example_file <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA")

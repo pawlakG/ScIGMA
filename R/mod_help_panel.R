@@ -434,14 +434,18 @@ mod_help_panel_ui <- function(id) {
                 bslib::card_body(
                     shiny::markdown("
         ### Exporting Results & Analysis
-        ScIGMA provides comprehensive export capabilities allowing you to download processed datasets and generated figures for downstream applications and publication.
+        In the **Download** tab, choose the format that suits what you do next:
 
-        * **Processed Data:** Export your filtered and normalized single-cell matrices, including variant calls and proteomic counts, in standard tabular formats.
-        * **High-Resolution Figures:** Download publication-ready plots (UMAP, heatmaps, phylogenies) directly from their respective modules.
-        * **Clonal Assignments:** Retrieve the exact cell-to-clone mapping inferred by COMPASS and the corresponding single-cell genotype matrices.
-        * **Genotype origin (after COMPASS):** the Seurat object has an assay `DNA_Origin` (codes 0 not inferred, 1 native, 2 imputed) next to `DNA_Imputed`; the cell metadata give `Genotypes_Native`, `Genotypes_Imputed` and `Pct_Native`; the tables give `matrix_dna_genotypes_origin.csv` (in words) and `clone_native_support.csv`; the MultiAssayExperiment keeps the origin with the COMPASS results; `run_info.txt` defines the origins.
-        * **Reproducibility archive:** everything needed to redo the analysis outside the application. `parameters.yml` gives every parameter that was set (file name and MD5, variant filters and annotation, selected variants, COMPASS chains, chain length, seed and sex, copy-number filters and reference clone, protein normalization and PCA, UMAP markers, neighbours, minimum distance and seed, clustering resolution, seed and neighbour graph) and the seed of every stochastic step; `history.csv` lists each step run, in order, with its time and parameters; `gates.csv` and `gate_cells.csv` give the gates (name, parent, axes) and their cells; `cell_results.csv` gives the clones, protein clusters and UMAP coordinates of each cell. `reproduce.R` reruns the steps with these parameters (`Rscript reproduce.R <file.h5>`) and compares its results with `cell_results.csv`. A step run before a step it depends on was run again is flagged in `README.txt`.
-        * **Example dataset:** a public run of a mix of four cell lines (DNA + protein, Mission Bio Tapestri; 1,313 cells, 27,719 variants, 57.7 MB, CC BY-SA 4.0) that you can download from the card at the bottom of this tab, with or without data loaded. The file comes from Zenodo (DOI 10.5281/zenodo.24992360) and is not stored by the application; check it against the MD5 shown in the card. To use it, load it in the Analysis tab and choose *DNA & protein* as the data type.
+        * **Seurat object (.rds):** continue in R with Seurat.
+        * **MultiAssayExperiment (.zip):** continue in R with Bioconductor. It holds all the matrices, so the `.h5` file is not needed. Do not extract it, open it with `mae <- ScIGMA::load_scigma_mae(\"ScIGMA_MAE_<date>.zip\")`.
+        * **Flat tables (.zip):** CSV files, for Python or a spreadsheet.
+        * **Reproducibility archive (.zip):** the parameters and a script that runs the analysis again. Start with its `README.txt`.
+
+        **Figures:** the main plots have their own download button, in the Analysis tab.
+
+        **After COMPASS:** the exports say which genotypes are native and which are imputed (defined in part 2 of this help).
+
+        **No data yet?** An example dataset is offered at the bottom of the Download tab.
         "),
                     tags$figure(
                         style = "display: inline-block; text-align: center;",

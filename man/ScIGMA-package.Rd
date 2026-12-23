@@ -6,7 +6,7 @@
 \alias{ScIGMA-package}
 \title{ScIGMA: ScIGMA – Single-Cell Integrated Genomic & Multi-Omics Analyzer}
 \description{
-Analyse targeted single-cell multi-omics data with an open-source, user-friendly R application that provides a code-free graphical user interface for the integrative analysis of paired single-cell DNA and surface protein datasets.
+Analyse targeted single-cell multi-omics data with an open-source, user-friendly R application that provides a code-free graphical user interface for the integrative analysis of paired single-cell DNA and surface protein datasets. ScIGMA reads the HDF5 files of the Mission Bio Tapestri platform, filters the variants and annotates them with the Ensembl Variant Effect Predictor, infers the clones and their copy number alterations with the COMPASS phylogenetic model, and normalizes, clusters and gates the protein counts. The clones are then compared with the protein phenotypes; each step can also be run from exported R functions, with logged seeds for reproducibility.
 }
 \seealso{
 Useful links:

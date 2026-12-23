@@ -1,6 +1,6 @@
 Package: ScIGMA
 Title: ScIGMA – Single-Cell Integrated Genomic & Multi-Omics Analyzer
-Version: 0.99.22
+Version: 0.99.23
 Authors@R: 
     c(
     person("Geoffrey", "Pawlak", 
@@ -71,7 +71,6 @@ Imports:
     golem (>= 0.5.1),
     grid,
     HDF5Array (>= 1.40.0),
-    InteractiveComplexHeatmap (>= 1.20.0),
     IRanges (>= 2.46.0),
     magrittr (>= 2.0.5),
     Matrix (>= 1.7.6),

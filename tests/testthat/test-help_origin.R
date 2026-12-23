@@ -1,6 +1,6 @@
 # The help says what native and imputed genotypes are.
 
-test_that("the help defines the origins of the genotypes and names what the exports carry", {
+test_that("the help defines the origins of the genotypes and says that the exports carry them", {
     html <- as.character(mod_help_panel_ui("help"))
     for (phrase in c(
         "Native versus imputed genotypes",
@@ -25,7 +25,5 @@ test_that("the help defines the origins of the genotypes and names what the expo
     }
     # The merged state is gone from the help
     expect_false(grepl("contradicted", html, ignore.case = TRUE))
-    for (name in c("DNA_Origin", "Genotypes_Native", "Pct_Native", "matrix_dna_genotypes_origin.csv", "clone_native_support.csv", "run_info.txt")) {
-        expect_match(html, name, fixed = TRUE)
-    }
+    expect_match(html, "the exports say which genotypes are native and which are imputed", fixed = TRUE)
 })

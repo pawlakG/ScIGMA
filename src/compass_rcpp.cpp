@@ -1,7 +1,12 @@
 // File: src/compass_rcpp.cpp
 #include <Rcpp.h>
+#include <algorithm>
+#include <cfloat>
 #include <exception>
 #include <fstream>
+#include <stdexcept>
+#include <string>
+#include <vector>
 
 #ifdef _OPENMP
 #include <omp.h>
@@ -60,12 +65,24 @@ void ingest_r_data(
     n_loci = ref_counts.nrow();
     n_cells = ref_counts.ncol();
 
+    if ( n_loci < 1 || n_cells < 1 ) {
+        throw std::runtime_error("At least one variant and one cell are required.");
+    }
     if ( alt_counts.nrow() != n_loci || alt_counts.ncol() != n_cells ) {
         throw std::runtime_error("Dimensions mismatch between REF and ALT matrices.");
+    }
+    if ( genotypes.nrow() != n_loci || genotypes.ncol() != n_cells ) {
+        throw std::runtime_error("Dimensions mismatch between REF and genotype matrices.");
+    }
+    if ( locus_region_mapping.size() != n_loci || locus_names.size() != n_loci ) {
+        throw std::runtime_error("One region index and one name are required per variant.");
     }
 
     int max_region = -1;
     for ( int i = 0; i < n_loci; i++ ) {
+        if ( locus_region_mapping[i] < 0 ) { // NA included (the smallest integer)
+            throw std::runtime_error("The region index of a variant is missing or negative.");
+        }
         if ( locus_region_mapping[i] > max_region ) {
             max_region = locus_region_mapping[i];
         }
@@ -148,6 +165,36 @@ void ingest_r_data(
     data.region_is_reliable = std::vector<bool>(n_regions, true);
 }
 
+// Index of the chain with the best score. A score that is not finite is never
+// the best; without any valid score there is no tree to return, hence an error.
+// [[Rcpp::export(rng = false)]]
+int select_best_chain(std::vector<double> scores) {
+    double best_score = -DBL_MAX;
+    int best_score_index = -1;
+    for ( std::size_t i = 0; i < scores.size(); i++ ) {
+        if ( best_score < scores[i] && scores[i] <= DBL_MAX ) {
+            best_score = scores[i];
+            best_score_index = static_cast<int>(i);
+        }
+    }
+    if ( best_score_index < 0 ) {
+        throw std::runtime_error("no chain gave a tree with a valid score.");
+    }
+    return best_score_index;
+}
+
+// Number of threads that run n_chains chains: one per chain, within the limit
+// that OpenMP has when the function is called (OMP_NUM_THREADS, or an earlier
+// omp_set_num_threads() of the user). 1 without OpenMP.
+// [[Rcpp::export(rng = false)]]
+int compass_threads(int n_chains) {
+#ifdef _OPENMP
+    return std::max(1, std::min(n_chains, omp_get_max_threads()));
+#else
+    return 1;
+#endif
+}
+
 // The chains use their own generators (see Random.h) and never touch R's RNG,
 // hence rng = false.
 // [[Rcpp::export(rng = false)]]
@@ -174,6 +221,16 @@ int run_compass_inference_cpp(
         if ( seed < 0 ) {
             throw std::runtime_error("seed must be a non-negative integer.");
         }
+        // NA_integer_ is the smallest integer, so it is rejected here too
+        if ( n_chains < 1 ) {
+            throw std::runtime_error("the number of chains must be at least 1.");
+        }
+        if ( chain_length < 1 ) {
+            throw std::runtime_error("the length of the chains must be at least 1.");
+        }
+        if ( sex != "female" && sex != "male" ) {
+            throw std::runtime_error("sex must be \"female\" or \"male\".");
+        }
         init_params();
         parameters.verbose = false;
         data.sex = sex;
@@ -184,6 +241,16 @@ int run_compass_inference_cpp(
             locus_region_mapping, region_counts,
             locus_names, use_cna
         );
+        if ( locus_chromosomes.size() != n_loci ) {
+            throw std::runtime_error("One chromosome is required per variant.");
+        }
+        // Without CNA the last regions may hold no variant and are not used
+        if ( region_names.size() < n_regions || region_chromosomes.size() != region_names.size() ) {
+            throw std::runtime_error("One name and one chromosome are required per region.");
+        }
+        if ( cell_names.size() != n_cells ) {
+            throw std::runtime_error("One name is required per cell.");
+        }
 
         data.locus_to_name = Rcpp::as<std::vector<std::string>>(locus_names);
         data.locus_to_chromosome = Rcpp::as<std::vector<std::string>>(locus_chromosomes);
@@ -214,36 +281,38 @@ int run_compass_inference_cpp(
         // Messages of each chain, printed by the main thread after the loop (see ChainLog.h)
         std::vector<std::string> chain_messages(n_chains);
 
-#ifdef _OPENMP
-        if ( n_chains < omp_get_num_procs() ) {
-            omp_set_num_threads(n_chains);
-        } else {
-            omp_set_num_threads(omp_get_num_procs());
-        }
-#endif
+        // An exception must not leave the OpenMP region (the process would end):
+        // each chain keeps its own, thrown again by the main thread
+        std::vector<std::exception_ptr> chain_errors(n_chains);
 
         Rcpp::Rcout << "Starting " << n_chains << " MCMC chains" << std::endl;
 
 #ifdef _OPENMP
-#pragma omp parallel for
+        // The clause applies to this region only: the setting of the session is not changed
+        const int n_threads = compass_threads(n_chains);
+#pragma omp parallel for num_threads(n_threads)
 #endif
         for ( int i = 0; i < n_chains; i++ ) {
-            scigma_take_log(); // drop what an earlier chain of this thread left
-            // Seed the generator of the thread running this chain. This must come
-            // before the Inference constructor, which already draws random numbers.
-            scigma_seed(
-                static_cast<std::uint32_t>(seed),
-                static_cast<std::uint32_t>(i)
-            );
-            Inference infer{"", 10.0, i};
-            // One report file per chain: the chains never share a file
-            if (!progress_prefix.empty()) {
-                infer.set_progress(
-                    progress_prefix + "_progress_" + std::to_string(i) + ".txt"
+            try {
+                scigma_take_log(); // drop what an earlier chain of this thread left
+                // Seed the generator of the thread running this chain. This must come
+                // before the Inference constructor, which already draws random numbers.
+                scigma_seed(
+                    static_cast<std::uint32_t>(seed),
+                    static_cast<std::uint32_t>(i)
                 );
+                Inference infer{"", 10.0, i};
+                // One report file per chain: the chains never share a file
+                if (!progress_prefix.empty()) {
+                    infer.set_progress(
+                        progress_prefix + "_progress_" + std::to_string(i) + ".txt"
+                    );
+                }
+                best_trees[i] = infer.find_best_tree(use_cna, chain_length, burn_in);
+                results[i] = best_trees[i].log_score;
+            } catch ( ... ) {
+                chain_errors[i] = std::current_exception();
             }
-            best_trees[i] = infer.find_best_tree(use_cna, chain_length, burn_in);
-            results[i] = best_trees[i].log_score;
             chain_messages[i] = scigma_take_log();
         }
 
@@ -251,14 +320,13 @@ int run_compass_inference_cpp(
             Rcpp::Rcout << chain_messages[i];
         }
 
-        double best_score = -DBL_MAX;
-        int best_score_index = -1;
         for ( int i = 0; i < n_chains; i++ ) {
-            if ( best_score < results[i] ) {
-                best_score = results[i];
-                best_score_index = i;
+            if ( chain_errors[i] ) {
+                std::rethrow_exception(chain_errors[i]);
             }
         }
+
+        const int best_score_index = select_best_chain(results);
 
         best_trees[best_score_index].to_dot(output_prefix, true);
         Rcpp::Rcout << scigma_take_log();

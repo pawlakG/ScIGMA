@@ -1,6 +1,37 @@
 \name{ScIGMANews}
 \title{ScIGMA News}
 
+\section{Changes in version 0.99.23}{
+  \itemize{
+    \item The MultiAssayExperiment of the Download tab is now a \code{.zip}
+      archive that holds the matrices. The \code{.rds} file of the earlier
+      versions only held the path of the uploaded file, deleted at the end of
+      the session, so that its matrices could not be read afterwards; an
+      object exported by an earlier version must be exported again. New
+      functions \code{save_scigma_mae()} and \code{load_scigma_mae()}: the
+      second reads the archive as it was downloaded.
+    \item \code{run_compass_inference()} checks \code{chains} (1 to 1000),
+      \code{chain_length} and \code{patient_sex} before it reads the data. The
+      C++ interface checks its inputs too, and a run in which no chain gives
+      a valid score ends with an R error.
+    \item ScIGMA no longer changes the options of the R session: the upload
+      limit of 2 GB is set while the application runs only, and a limit set
+      by the user is kept; the NSP normalization restores the progress bar
+      option.
+    \item \code{read_tapestri_h5()} has no argument \code{block.size} any
+      more: it set an option that DelayedArray does not read, and had no
+      effect. Use \code{DelayedArray::setAutoBlockSize()}.
+    \item COMPASS runs its chains within the limit of OpenMP threads of the
+      user (\code{OMP_NUM_THREADS}) and no longer changes it for the rest of
+      the session. The results are the same.
+    \item Only shiny is still imported as a whole package; the functions of the
+      others are imported one by one. InteractiveComplexHeatmap, which was
+      not used, is no longer a dependency.
+    \item The Help page on the exports is shorter: which format to choose and how
+      to open it. The names of the genotype origin fields are in the vignette.
+  }
+}
+
 \section{Changes in version 0.99.22}{
   \itemize{
     \item Whole percentages (shares of native calls in the heatmap, the clone

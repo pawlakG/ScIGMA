@@ -10,6 +10,26 @@ Rcpp::Rostream<true>&  Rcpp::Rcout = Rcpp::Rcpp_cout_get();
 Rcpp::Rostream<false>& Rcpp::Rcerr = Rcpp::Rcpp_cerr_get();
 #endif
 
+// select_best_chain
+int select_best_chain(std::vector<double> scores);
+RcppExport SEXP _ScIGMA_select_best_chain(SEXP scoresSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< std::vector<double> >::type scores(scoresSEXP);
+    rcpp_result_gen = Rcpp::wrap(select_best_chain(scores));
+    return rcpp_result_gen;
+END_RCPP
+}
+// compass_threads
+int compass_threads(int n_chains);
+RcppExport SEXP _ScIGMA_compass_threads(SEXP n_chainsSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< int >::type n_chains(n_chainsSEXP);
+    rcpp_result_gen = Rcpp::wrap(compass_threads(n_chains));
+    return rcpp_result_gen;
+END_RCPP
+}
 // run_compass_inference_cpp
 int run_compass_inference_cpp(Rcpp::IntegerMatrix ref_counts, Rcpp::IntegerMatrix alt_counts, Rcpp::IntegerMatrix genotypes, Rcpp::IntegerVector locus_region_mapping, Rcpp::IntegerMatrix region_counts, Rcpp::StringVector locus_names, Rcpp::StringVector locus_chromosomes, Rcpp::StringVector region_names, Rcpp::StringVector region_chromosomes, Rcpp::StringVector cell_names, std::string output_prefix, int n_chains, int chain_length, bool use_cna, std::string sex, int seed, std::string progress_prefix);
 RcppExport SEXP _ScIGMA_run_compass_inference_cpp(SEXP ref_countsSEXP, SEXP alt_countsSEXP, SEXP genotypesSEXP, SEXP locus_region_mappingSEXP, SEXP region_countsSEXP, SEXP locus_namesSEXP, SEXP locus_chromosomesSEXP, SEXP region_namesSEXP, SEXP region_chromosomesSEXP, SEXP cell_namesSEXP, SEXP output_prefixSEXP, SEXP n_chainsSEXP, SEXP chain_lengthSEXP, SEXP use_cnaSEXP, SEXP sexSEXP, SEXP seedSEXP, SEXP progress_prefixSEXP) {
@@ -38,6 +58,8 @@ END_RCPP
 }
 
 static const R_CallMethodDef CallEntries[] = {
+    {"_ScIGMA_select_best_chain", (DL_FUNC) &_ScIGMA_select_best_chain, 1},
+    {"_ScIGMA_compass_threads", (DL_FUNC) &_ScIGMA_compass_threads, 1},
     {"_ScIGMA_run_compass_inference_cpp", (DL_FUNC) &_ScIGMA_run_compass_inference_cpp, 17},
     {NULL, NULL, 0}
 };

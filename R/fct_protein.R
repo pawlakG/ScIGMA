@@ -58,7 +58,6 @@ normalize_protein_clr <- function(obj) {
 normalize_protein_nsp <- function(obj, seed = NULL) {
     check_scigma_object(obj, "proteins")
     seed <- scigma_seed(seed)
-    scigma_log_seed("NSP normalization", seed, obj)
 
     counts <- SummarizedExperiment::assay(obj$mae[["proteins"]], "counts")
     counts_ram <- as.matrix(counts)
@@ -78,6 +77,7 @@ normalize_protein_nsp <- function(obj, seed = NULL) {
     
     SummarizedExperiment::assay(obj$mae[["proteins"]], "normalized") <- norm_prot
     S4Vectors::metadata(obj$mae)$protein_normalize_method <- "NSP normalized"
+    scigma_log_seed("NSP normalization", seed, obj)
     
     return(obj)
 }
@@ -238,6 +238,13 @@ normalize_protein_dsb <- function(obj, min_bg_counts = 10, max_bg_counts = 500) 
     if (length(valid_empty_barcodes) == 0) {
         stop("No valid empty droplets found after filtering with the given background counts thresholds.")
     }
+    if (length(valid_empty_barcodes) < 3L) {
+        stop(
+            "Fewer than three empty droplets have a count between `min_bg_counts` and `max_bg_counts`: ",
+            "the background cannot be estimated.",
+            call. = FALSE
+        )
+    }
     
     empty_mtx_ram <- as.matrix(empty_mtx_delayed[, valid_empty_barcodes, drop = FALSE])
     cells_mtx_ram <- as.matrix(cells_mtx)
@@ -355,8 +362,7 @@ run_protein_clustering <- function(obj, resolution = 0.8, seed = NULL) {
     }
 
     seed <- scigma_seed(seed)
-    scigma_log_seed("Protein clustering", seed, obj)
-    
+
     message("1/2 - Computing nearest neighbor graph...")
     obj$seurat_object <- Seurat::FindNeighbors(
         object = obj$seurat_object,
@@ -370,7 +376,8 @@ run_protein_clustering <- function(obj, resolution = 0.8, seed = NULL) {
         resolution = resolution,
         random.seed = seed
     )
-    
+    scigma_log_seed("Protein clustering", seed, obj)
+
     return(obj)
 }
 
@@ -464,7 +471,7 @@ protein_zscore_matrix <- function(obj, assay = NULL, clip = Inf) {
 #' @return A numeric vector.
 #' @noRd
 protein_heatmap_legend_ticks <- function(limit) {
-    step <- if (limit > 6) 2 else if (limit > 2.5) 1 else if (limit > 1) 0.5 else 0.25
+    step <- if (limit > 20) signif(limit / 5, 1) else if (limit > 6) 2 else if (limit > 2.5) 1 else if (limit > 1) 0.5 else 0.25
     ticks <- seq(0, limit, by = step)
     c(-rev(ticks[-1L]), ticks)
 }
@@ -506,7 +513,8 @@ protein_heatmap_legend_ticks <- function(limit) {
 #'   default); `NULL` shows them all.
 #' @param max_cells_per_clone Number of cells above which a clone is subsampled
 #'   (mode `"cells"`); `Inf` disables it.
-#' @param clip Numeric. The z-scores are bounded to `[-clip, clip]`.
+#' @param clip Positive number. The z-scores are bounded to `[-clip, clip]`;
+#'   `Inf` leaves them as they are.
 #' @param seed Integer or `NULL`. Seed of the subsampling; `NULL` uses
 #'   `getOption("ScIGMA.seed")` and otherwise the default seed, 42. It is
 #'   recorded in `obj$seed_log` when a subsampling happens. The random state of
@@ -543,14 +551,17 @@ generate_protein_heatmap <- function(
     check_flag(cluster_clones, "cluster_clones")
     check_flag(include_unassigned, "include_unassigned")
     check_flag(show_origin, "show_origin")
-    if (length(exclude) > 0L) {
-        check_strings(exclude, "exclude", several = TRUE)
-    }
     if (is.null(obj$dna.clones)) {
         stop(
             "Missing clonal assignment (obj$dna.clones): infer the clones in the DNA analysis first.",
             call. = FALSE
         )
+    }
+    if (length(exclude) > 0L) {
+        # The groups of cells that are not clones are accepted even when there is none
+        groups <- c("small", "unassigned", "Missing")
+        known <- unique(c(levels(factor(obj$dna.clones)), groups))
+        check_strings(exclude, "exclude", choices = known, several = TRUE, what = "clones")
     }
     check_number(clip, "clip", positive = TRUE, infinite = TRUE)
     check_number(max_cells_per_clone, "max_cells_per_clone", min = 1, infinite = TRUE)
@@ -622,6 +633,7 @@ generate_protein_heatmap <- function(
             stop("The protein matrix has missing values: it cannot be clustered.", call. = FALSE)
         }
         groups <- factor(rep(clone_levels, shown), levels = clone_levels)
+        limit <- if (is.finite(clip)) clip else max(abs(zscores), 1)
         titles <- sprintf(
             "%s\nn = %s",
             clone_levels,
@@ -638,8 +650,8 @@ generate_protein_heatmap <- function(
         ComplexHeatmap::Heatmap(
             zscores,
             name = "z-score",
-            col = palette(clip),
-            heatmap_legend_param = list(title = legend_title, at = protein_heatmap_legend_ticks(clip)),
+            col = palette(limit),
+            heatmap_legend_param = list(title = legend_title, at = protein_heatmap_legend_ticks(limit)),
             column_split = groups,
             column_title = titles,
             column_title_gp = grid::gpar(fontsize = 9),
@@ -746,6 +758,7 @@ generate_protein_heatmap <- function(
 #' @export
 generate_protein_barplot <- function(obj, title = "Protein Percentage Distribution") {
     check_scigma_object(obj, "proteins")
+    check_label(title, "title")
     plot_protein_barplot(obj, title = title)
 }
 
@@ -761,7 +774,7 @@ generate_protein_barplot <- function(obj, title = "Protein Percentage Distributi
 #' @param yvar The marker name for the Y axis (e.g., "CD33").
 #' @param logx Boolean. Apply log1p on the X axis. Default FALSE.
 #' @param logy Boolean. Apply log1p on the Y axis. Default FALSE.
-#' @param color_genotype Character vector indicating the clones to color (e.g., "1", "2"). If NULL or "None", uniform coloring.
+#' @param color_genotype Character vector indicating the clones to color (e.g., "clone_01"). If NULL or "None", uniform coloring.
 #' @param title The plot title.
 #' @param show_origin Logical. With clones, name each one with its size and the
 #'   share of the genotype calls of its cells that are native (after COMPASS the
@@ -840,10 +853,12 @@ generate_protein_biplot <- function(
 
     if (!is.null(color_genotype) && !identical(color_genotype, "None")) {
         if (is.null(obj$dna.clones)) stop("Missing clonal assignment (obj$dna.clones).")
+        color_genotype <- factor_labels(color_genotype)
         check_strings(
             color_genotype, "color_genotype",
             choices = c("None", levels(factor(obj$dna.clones))), several = TRUE, what = "clones"
         )
+        color_genotype <- unique(color_genotype) # a clone given twice counts once
 
         restriction <- restrict_clones_by_native_support(
             obj, obj$dna.clones, use_compass = TRUE, min_native_pct, below_threshold

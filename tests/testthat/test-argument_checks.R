@@ -9,14 +9,17 @@ wrong_values <- list(
     positive = c(common_wrong, list(negative = -1, zero = 0, infinite = Inf)),
     positive_or_infinite = c(common_wrong, list(negative = -1, zero = 0)),
     limit = c(common_wrong, list(negative = -1)),
-    at_least_2 = c(common_wrong, list(negative = -1, one = 1, fraction = 15.5, infinite = Inf)),
+    at_least_2 = c(common_wrong, list(negative = -1, one = 1, infinite = Inf)),
+    at_least_2_or_infinite = c(common_wrong, list(negative = -1, one = 1)),
     flag = list(text = "yes", null = NULL, missing = NA, several = c(TRUE, FALSE), number = 1),
     string = list(number = 1, null = NULL, missing = NA_character_, none = character(), several = c("CD19", "CD33")),
+    string_or_none = list(number = 1, none = character(), several = c("small", "clone_01")),
     strings = list(number = 1, null = NULL, missing = c("CD19", NA), none = character()),
     strings_or_none = list(number = 1, missing = c("CD19", NA)),
     seed = list(text = "a", missing = NA_real_, several = c(1, 2), negative = -1, fraction = 1.5, infinite = Inf),
     choice = list(unknown = "nope"),
-    known = list(unknown = "nope")
+    known = list(unknown = "nope"),
+    label = list(several = c("a", "b"))
 )
 
 # The message says which argument is wrong; match.arg() lists the choices instead
@@ -42,11 +45,13 @@ dna_checks <- list(
     run_cnv_analysis = c(
         diploid_reference = "string", diploid_reference = "known", amp_completeness = "percent",
         amp_read_depth = "at_least_0", mean_cell_read_depth = "at_least_0", use_compass_clones = "flag",
-        min_native_pct = "percent"
+        min_native_pct = "percent", exclude_clone = "string_or_none", exclude_clone = "known"
     ),
-    generate_cnv_heatmap_filtered = c(features = "strings_or_none", projection_type = "known"),
+    generate_cnv_heatmap_filtered = c(
+        features = "strings_or_none", features = "known", projection_type = "known"
+    ),
     generate_cnv_lineplot_filtered = c(
-        features = "strings_or_none", projection_type = "string", projection_type = "known",
+        features = "strings_or_none", features = "known", projection_type = "string", projection_type = "known",
         clone = "known", show_origin = "flag"
     )
 )
@@ -62,13 +67,14 @@ protein_checks <- list(
     run_protein_clustering = c(resolution = "at_least_0", seed = "seed"),
     generate_protein_heatmap = c(
         mode = "choice", cluster_proteins = "flag", cluster_within_clones = "flag", cluster_clones = "flag",
-        include_unassigned = "flag", exclude = "strings_or_none", max_cells_per_clone = "positive_or_infinite",
+        include_unassigned = "flag", exclude = "strings_or_none", exclude = "known", max_cells_per_clone = "positive_or_infinite",
         clip = "positive_or_infinite", seed = "seed", show_origin = "flag"
     ),
     generate_protein_biplot = c(
         xvar = "string", yvar = "string", logx = "flag", logy = "flag", color_genotype = "strings_or_none",
         color_genotype = "known", show_origin = "flag", min_native_pct = "percent", below_threshold = "choice"
     ),
+    generate_protein_barplot = c(title = "label"),
     generate_protein_umap_markers = c(markers = "strings", clip = "positive_or_infinite")
 )
 multiomics_checks <- list(
@@ -103,6 +109,7 @@ valid_arguments <- function(name, obj) {
         generate_cnv_lineplot_filtered = list(clone = "clone_01"),
         generate_protein_biplot = list(xvar = "CD19", yvar = "CD33", color_genotype = "clone_01"),
         generate_protein_umap_markers = list(markers = "CD19"),
+        run_protein_pca = list(norm_method = "asinh"),
         generate_multi_umap_dna_genotype = list(variant_id = variants[1]),
         generate_multi_barplot_variant_genotype = list(variant_ids = variants),
         generate_multi_barplot_gating_genotype = list(variant_ids = variants),
@@ -111,12 +118,20 @@ valid_arguments <- function(name, obj) {
     c(list(obj = obj), others[[name]])
 }
 
-# What the functions modify in the object
+# What the functions modify in the object, with the values of the matrices that they write
 state <- function(obj) {
+    fields <- c(
+        "dna.clones", "dna.clones_pre_compass", "dna_clone_colors", "dna_clone_names", "variants.filtered",
+        "cnv_dp_filtered", "is_cnv_filtered", "cnv.active.clones", "ploidy.mtx", "protein_gates", "seed_log"
+    )
+    dna <- obj$mae[["dna_variants"]]
+    imputed <- if ("compass_imputed" %in% SummarizedExperiment::assayNames(dna)) {
+        as.matrix(SummarizedExperiment::assay(dna, "compass_imputed"))
+    }
     list(
-        obj$dna.clones, obj$variants.filtered, obj$ploidy.mtx, obj$cnv.active.clones, obj$protein_gates,
-        obj$seed_log, S4Vectors::metadata(obj$mae)$protein_normalize_method,
-        rownames(obj$mae[["proteins"]]), SummarizedExperiment::assayNames(obj$mae[["proteins"]]),
+        lapply(stats::setNames(fields, fields), function(field) obj[[field]]),
+        S4Vectors::metadata(obj$mae)[c("compass", "protein_normalize_method")], imputed,
+        lapply(as.list(SummarizedExperiment::assays(obj$mae[["proteins"]])), as.matrix),
         obj$seurat_object@reductions$umap@cell.embeddings, obj$seurat_object$seurat_clusters
     )
 }
@@ -189,10 +204,18 @@ test_that("the arguments that go together are checked together", {
     expect_error(run_cnv_analysis(obj, "clone_03", exclude_clone = c("small", "clone_01")), "`exclude_clone`")
     expect_error(generate_multi_barplot_variant_genotype(obj, variants[c(1, 1)]), "must be given once")
     expect_error(generate_multi_barplot_gating_genotype(obj, variants[c(1, 1)]), "must be given once")
+    expect_error(run_protein_umap(obj, features = "CD19"), "at least two markers")
+    expect_error(run_protein_umap(obj, features = c("CD19", "CD19")), "at least two markers")
+    n_cells <- ncol(obj$seurat_object)
+    expect_error(run_protein_umap(obj, n_neighbors = n_cells + 1), paste("single number from 2 to", n_cells))
+    expect_error(generate_cnv_heatmap_filtered(obj, features = c("chr17", "TP53")), "chromosomes or genes, not both")
+    expect_error(generate_cnv_lineplot_filtered(obj, features = "CHR17"), "Unknown chromosomes or genes in `features`: CHR17")
     expect_error(summarise_genotype_origin(obj, by = "clone", clones = c("a", "b")), "named by the barcodes")
     cells <- colnames(obj$mae[["proteins"]])
     expect_error(set_protein_gates(obj, list(a = cells[1:2], a = cells[3:4])), "its own name")
     expect_error(set_protein_gates(obj, cells), "named list")
+    expect_error(set_protein_gates(obj, stats::setNames(list(), character())), "named list")
+    expect_error(set_protein_gates(obj, list(All = cells[1:2])), "cannot be named \"All\"")
 })
 
 test_that("reading a file and making the example check their arguments", {
@@ -200,7 +223,7 @@ test_that("reading a file and making the example check their arguments", {
     for (path in list(NULL, NA_character_, 1, tempdir(), file.path(tempdir(), "absent.h5"), c(file, file))) {
         expect_error(read_tapestri_h5(path, "example"), "`filepath` must be the path of an existing .h5 file", fixed = TRUE)
     }
-    for (sample in list(NULL, NA, c("a", "b"))) {
+    for (sample in list(NULL, NA, c("a", "b"), "", TRUE, list("a"))) {
         expect_error(read_tapestri_h5(file, sample), "`sample_name` must be a single name", fixed = TRUE)
     }
     expect_error(read_tapestri_h5(file, "example", omic_type = "RNA"), "should be one of")
@@ -215,9 +238,12 @@ test_that("the NSP classes check their arguments", {
         }
     }
     expect_nsp_refused("jitter", "at_least_0")
-    expect_nsp_refused("sample_size", "positive_or_infinite")
+    expect_nsp_refused("sample_size", "at_least_2_or_infinite")
     expect_error(NSP$new(max_zero_read_cells = 1.1), "from 0 to 1")
-    expect_error(NSP$new(random_state = "a"), "`seed` must be")
+    expect_nsp_refused("random_state", "seed")
+    # Without a difference between the cells the fits have no slope: every value was NA
+    same_total <- matrix(rep(c(100, 90, 80, 1, 2, 3), each = 20), nrow = 20)
+    expect_error(suppressMessages(NSP$new()$transform(same_total)), "must differ in their total number")
     expect_error(NSP$new()$transform(as.data.frame(reads)), "`reads` must be a numeric matrix")
     expect_error(NSP$new()$transform(replace(reads, 1, NA)), "without missing or infinite value")
     expect_error(NSP$new()$transform(-reads), "negative count")
@@ -269,22 +295,200 @@ test_that("a variant that is selected twice counts once, and no clone can be exc
     }
 })
 
+test_that("a variant without COMPASS genotype is not shown as missing in every cell", {
+    obj <- example_scigma_object()
+    absent <- setdiff(rownames(obj$mae[["dna_variants"]]), rownames(obj$variants.filtered))[1]
+    refused <- "COMPASS was not given these variants"
+    expect_error(generate_multi_umap_dna_genotype(obj, absent), refused)
+    expect_error(generate_multi_barplot_variant_genotype(obj, absent), refused)
+    expect_error(generate_multi_barplot_gating_genotype(obj, absent), refused)
+    native <- generate_multi_umap_dna_genotype(obj, absent, use_compass = FALSE)
+    expect_true(any(native$data$Variant_Genotype %in% c("WT", "HET", "HOM")))
+})
+
+test_that("clones taken from the object, a factor, are read by their name", {
+    obj <- example_scigma_object()$clone()
+    clone <- factor("clone_02", levels = levels(obj$dna.clones))
+    figure <- function(clone) plotly::plotly_build(generate_cnv_lineplot_filtered(obj, clone = clone))$x$layout$title
+    expect_identical(figure(clone), figure("clone_02"))
+    biplot <- function(clone) {
+        built <- plotly::plotly_build(generate_protein_biplot(obj, "CD19", "CD33", color_genotype = clone))
+        lapply(built$x$data, function(trace) trace[c("name", "x", "y")])
+    }
+    expect_identical(biplot(clone), biplot("clone_02"))
+    suppressMessages(run_cnv_analysis(obj, clone))
+    by_factor <- obj$ploidy.mtx
+    suppressMessages(run_cnv_analysis(obj, "clone_02"))
+    expect_identical(by_factor, obj$ploidy.mtx)
+})
+
+test_that("the cofactor of the arcsinh is only checked when it is used", {
+    obj <- example_scigma_object()$clone()
+    expect_no_error(suppressWarnings(suppressMessages(run_protein_pca(obj, "CLR", asinh_cofactor = NULL))))
+})
+
+test_that("the clusters and the cells to count are compared with those of the object", {
+    obj <- example_scigma_object()
+    variants <- rownames(obj$variants.filtered)
+    cells <- colnames(obj$seurat_object)
+    bars <- function(...) generate_multi_barplot_variant_genotype(obj, variants, ...)
+    for (wrong in list(99, NA, TRUE, character())) {
+        expect_error(bars(cluster_subset = wrong), "None of the clusters of `cluster_subset`", fixed = TRUE)
+    }
+    expect_error(bars(cells = "nope"), "None of the cells of `cells`", fixed = TRUE)
+    expect_warning(bars(cluster_subset = c(0, 99)), "Unknown clusters in `cluster_subset`, left out: 99", fixed = TRUE)
+    expect_warning(bars(cells = c(cells, "nope")), "Unknown cells in `cells`, left out: nope", fixed = TRUE)
+    expect_no_warning(bars(cluster_subset = 0, cells = cells))
+})
+
+test_that("clones that name no cell of the object are refused", {
+    obj <- example_scigma_object()
+    for (clones in list(c(x = "a", y = "b"), stats::setNames(character(), character()))) {
+        for (by in c("clone", "clone_variant")) {
+            expect_error(summarise_genotype_origin(obj, by = by, clones = clones), "check the barcodes")
+        }
+    }
+    expect_identical(summarise_genotype_origin(obj, by = "clone", clones = obj$dna.clones[1:50])$N_Cells |> sum(), 50L)
+})
+
+# The example object is shared by the tests: those that modify an object take a copy, or read the file
+filtered_example <- function() {
+    file <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA")
+    vep <- readRDS(system.file("extdata", "ScIGMA_example_vep.rds", package = "ScIGMA"))
+    obj <- suppressMessages(read_tapestri_h5(file, sample_name = "example"))
+    suppressMessages(filter_annotate_variants(obj, min_cell_pt = 50, min_mut_cell_pt = 1, annotation = vep))
+}
+
+test_that("a new selection removes the results of the previous one", {
+    obj <- example_scigma_object()$clone()
+    variants <- rownames(obj$variants.filtered)
+    expect_true(has_compass(obj))
+    expect_message(select_variants(obj, variants[1:2]), "COMPASS results of the previous selection are removed")
+    expect_false(has_compass(obj))
+    expect_null(obj$ploidy.mtx)
+    expect_null(obj$cnv.active.clones)
+    expect_error(run_cnv_analysis(obj, "clone_01", use_compass_clones = TRUE), "COMPASS")
+    expect_no_match(generate_multi_umap_dna_clones(obj, use_compass = FALSE)$labels$caption, "COMPASS,")
+})
+
+test_that("a copy-number analysis that fails leaves the object as it was", {
+    obj <- example_scigma_object()$clone()
+    before <- state(obj)
+    for (thresholds in list(
+        list(amp_read_depth = 1e6), list(mean_cell_read_depth = 1e6), list(amp_completeness = 100)
+    )) {
+        arguments <- c(list(obj = obj, diploid_reference = "clone_03", use_compass_clones = TRUE), thresholds)
+        expect_error(suppressMessages(do.call(run_cnv_analysis, arguments)), "No amplicon or no cell is left")
+        expect_identical(state(obj), before)
+    }
+    # A seed is recorded with the result it gave
+    expect_error(suppressWarnings(suppressMessages(run_protein_umap(obj, min_dist = 5, seed = 7))))
+    expect_error(suppressWarnings(suppressMessages(run_protein_clustering(obj, resolution = 100, seed = 7))))
+    expect_identical(obj$seed_log, before[[1]]$seed_log)
+})
+
+test_that("the ploidy stays a matrix when one amplicon is left", {
+    filtered <- list(filtered_cnv_mtx = matrix(
+        c(10, 20, 30, 40), nrow = 1, dimnames = list("AMPL1", paste0("cell", 1:4))
+    ))
+    clones <- stats::setNames(c("a", "a", "b", "b"), paste0("cell", 1:4))
+    ploidy <- process_cnv_to_clonal_profile(filtered, clones, diploid_ref = "a")
+    expect_identical(dimnames(ploidy), list("AMPL1", c("a", "b")))
+    expect_identical(ploidy[["AMPL1", "a"]], 2)
+})
+
+test_that("the steps that need annotated or selected variants say so", {
+    file <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA")
+    obj <- suppressMessages(read_tapestri_h5(file, sample_name = "example"))
+    expect_error(select_variants(obj, "chr17:7577581:A/G"), "Filter and annotate the variants first")
+    expect_error(run_compass_inference(obj, chain_length = 2), "Filter and annotate the variants first")
+    ready <- example_scigma_object()
+    unselected <- ready$clone()
+    unselected$variants.filtered <- NULL
+    variants <- rownames(ready$variants.filtered)
+    expect_error(run_cnv_analysis(unselected, "clone_03"), "Select the variants first")
+    expect_error(generate_multi_barplot_variant_genotype(unselected, variants), "Select the variants first")
+    expect_error(generate_multi_barplot_gating_genotype(unselected, variants), "Select the variants first")
+})
+
+test_that("the variants can be filtered a second time, and the annotation can be partial", {
+    vep <- readRDS(system.file("extdata", "ScIGMA_example_vep.rds", package = "ScIGMA"))
+    once <- filtered_example()
+    again <- suppressMessages(filter_annotate_variants(once, min_cell_pt = 50, min_mut_cell_pt = 1, annotation = vep))
+    columns <- function(obj) colnames(SummarizedExperiment::rowData(obj$mae[["dna_variants"]]))
+    expect_setequal(columns(again), columns(once))
+    expect_false(identical(again, once)) # a new object, the first one is left as it was
+    expect_no_error(suppressMessages(select_variants(again, "TP53:chr17:7577581:A/G")))
+
+    partial <- function(annotation) {
+        suppressMessages(filter_annotate_variants(once, min_cell_pt = 50, min_mut_cell_pt = 1, annotation = annotation))
+    }
+    ids_only <- partial(vep["original_variant"])
+    expect_no_error(suppressMessages(select_variants(ids_only, "chr17:7577581:A/G")))
+    expect_warning(partial(transform(vep, original_variant = "none")), "`annotation` has none of the variants kept")
+})
+
+test_that("a selection without any complete cell is reported", {
+    obj <- filtered_example()
+    dna <- obj$mae[["dna_variants"]]
+    calls <- as.matrix(SummarizedExperiment::assay(dna, "gt"))
+    calls["chr17:7577581:A/G", ] <- 3L
+    SummarizedExperiment::assay(dna, "gt") <- calls
+    obj$mae[["dna_variants"]] <- dna
+    expect_warning(suppressMessages(select_variants(obj, "chr17:7577581:A/G")), "there is no native clone")
+})
+
+test_that("values that the drawing code did not accept are now drawn", {
+    obj <- example_scigma_object()
+    expect_no_error(generate_protein_heatmap(obj, clip = Inf))
+    expect_lt(length(protein_heatmap_legend_ticks(1e5)), 20L)
+    once <- generate_protein_biplot(obj, "CD19", "CD33", color_genotype = "clone_01")
+    twice <- generate_protein_biplot(obj, "CD19", "CD33", color_genotype = c("clone_01", "clone_01"))
+    expect_identical(twice$x$visdat |> length(), once$x$visdat |> length())
+    expect_error(normalize_protein_dsb(obj, min_bg_counts = 498, max_bg_counts = 500), "empty droplets")
+})
+
+test_that("files that are not Tapestri files, or have no proteins, are named", {
+    text <- tempfile(fileext = ".h5")
+    writeLines("a", text)
+    expect_error(read_tapestri_h5(text, "a"), "is not a readable HDF5 file", fixed = TRUE)
+    other <- tempfile(fileext = ".h5")
+    rhdf5::h5createFile(other)
+    expect_error(read_tapestri_h5(other, "a"), "is not a Tapestri file", fixed = TRUE)
+    dna_only <- tempfile(fileext = ".h5")
+    file.copy(system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA"), dna_only)
+    rhdf5::h5delete(dna_only, "/assays/protein_read_counts")
+    expect_error(suppressMessages(read_tapestri_h5(dna_only, "a")), "The file has no proteins", fixed = TRUE)
+    expect_no_error(suppressMessages(read_tapestri_h5(dna_only, "a", omic_type = "DNA")))
+    unlink(c(text, other, dna_only))
+})
+
+test_that("the paths of an archive are checked before the matrices are written", {
+    mae <- example_scigma_object()$mae
+    expect_error(save_scigma_mae(mae, tempdir()), "not a directory")
+    archive <- tempfile(fileext = ".zip")
+    file.create(archive)
+    for (dir in list(NULL, NA_character_, c("a", "b"), "", archive)) {
+        expect_error(load_scigma_mae(archive, dir = dir), "`dir` must be the path of a directory", fixed = TRUE)
+    }
+    unlink(archive)
+})
+
 test_that("no argument of an exported function is left out of these tests", {
     # Checked above, or in the test file named here
     elsewhere <- list(
         filter_annotate_variants = c("variants", "annotation"), # test-filter_variants.R, test-workflow.R
-        run_cnv_analysis = "exclude_clone",
         run_protein_umap = "dims",
         set_protein_gates = "gates",
         generate_protein_ridgeplot = "markers", # test-ridge_plot.R
-        generate_multi_barplot_variant_genotype = c("cluster_subset", "cells"), # test-multiomics_genotype_origin.R
+        generate_multi_barplot_variant_genotype = c("cluster_subset", "cells"),
         summarise_genotype_origin = "clones",
         read_tapestri_h5 = c("filepath", "sample_name", "omic_type"),
         example_scigma_object = "refresh",
         save_scigma_mae = c("mae", "file"), load_scigma_mae = c("file", "dir") # test-mae_export.R
     )
     not_checked <- list(
-        generate_protein_barplot = "title", generate_protein_biplot = "title", # any label
+        generate_protein_biplot = "title", # any label
         generate_cnv_heatmap_filtered = "show_origin", # no longer used
         run_app = names(formals(run_app)) # given to shiny::shinyApp()
     )

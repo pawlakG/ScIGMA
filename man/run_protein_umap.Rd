@@ -23,7 +23,8 @@ more), or \code{NULL} to use the first \code{dims} principal components.}
 \item{dims}{Number of principal components used when \code{features} is \code{NULL}, from
 2 to the number of components (all but two of the markers by default).}
 
-\item{n_neighbors}{Integer, at least 2. Size of the neighbourhood.}
+\item{n_neighbors}{Number, from 2 to the number of cells. Size of the
+neighbourhood.}
 
 \item{min_dist}{Numeric, at least 0. Minimum distance between points in the
 embedding.}

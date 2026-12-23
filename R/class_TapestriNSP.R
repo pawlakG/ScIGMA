@@ -230,8 +230,8 @@ NSP <- R6Class(
             max_zero_read_cells = 0.05
         ) {
             check_number(jitter, "jitter")
-            if (!is.null(random_state)) scigma_seed(random_state)
-            check_number(sample_size, "sample_size", min = 1, infinite = TRUE)
+            if (!is.null(random_state)) scigma_seed(random_state, "random_state")
+            check_number(sample_size, "sample_size", min = 2, infinite = TRUE)
             check_number(max_zero_read_cells, "max_zero_read_cells", max = 1)
             self$jitter <- jitter
             self$random_state <- random_state
@@ -305,6 +305,12 @@ NSP <- R6Class(
 
             df_back <- data.frame(background = background, tr = total_reads[subset])
             fit_back <- lm(background ~ tr, data = df_back)
+            if (anyNA(c(coef(fit_sig), coef(fit_back)))) {
+                stop(
+                    "NSP cannot be fitted: the cells must differ in their total number of protein reads.",
+                    call. = FALSE
+                )
+            }
 
             f_sig <- function(x) coef(fit_sig)[1] + coef(fit_sig)[2] * x
             f_back <- function(x) coef(fit_back)[1] + coef(fit_back)[2] * x

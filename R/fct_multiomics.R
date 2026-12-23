@@ -363,8 +363,8 @@ generate_multi_umap_dna_genotype <- function(
     show_origin = TRUE
 ) {
     check_scigma_object(obj, "dna_variants")
-    check_variants(obj, variant_id, "variant_id")
     check_flag(use_compass, "use_compass")
+    check_variants(obj, variant_id, "variant_id", use_compass = use_compass)
     check_flag(show_origin, "show_origin")
     plot_df <- genotype_umap_data(obj, variant_id, use_compass, show_origin)
     with_origin <- "Origin" %in% colnames(plot_df)
@@ -607,6 +607,36 @@ genotype_from_key <- function(bars) {
     bars
 }
 
+#' Protein clusters of the cells of a figure
+#'
+#' @param obj A `ScIGMA_object` with protein clusters (`seurat_clusters`).
+#' @param cluster_subset,cells See [generate_multi_barplot_variant_genotype()].
+#' @return The cluster of each cell to count, by barcode. The clusters and the cells that are unknown are left
+#'   out with a warning; an error when none is known.
+#' @noRd
+subset_clusters <- function(obj, cluster_subset = NULL, cells = NULL) {
+    clusters <- obj$seurat_object@meta.data$seurat_clusters
+    names(clusters) <- rownames(obj$seurat_object@meta.data)
+    keep_known <- function(wanted, known, name, what) {
+        unknown <- setdiff(as.character(wanted), known)
+        if (length(wanted) == 0L || all(as.character(wanted) %in% unknown)) {
+            stop(sprintf("None of the %s of `%s` is in the object.", what, name), call. = FALSE)
+        }
+        if (length(unknown) > 0L) {
+            warning(sprintf("Unknown %s in `%s`, left out: %s.", what, name, shorten_list(unknown)), call. = FALSE)
+        }
+    }
+    if (!is.null(cluster_subset)) {
+        keep_known(cluster_subset, levels(factor(clusters)), "cluster_subset", "clusters")
+        clusters <- clusters[as.character(clusters) %in% as.character(cluster_subset)]
+    }
+    if (!is.null(cells)) {
+        keep_known(cells, union(rownames(obj$seurat_object@meta.data), colnames(obj$mae[["dna_variants"]])), "cells", "cells")
+        clusters <- clusters[names(clusters) %in% cells]
+    }
+    clusters
+}
+
 #' Generate Multiomics Barplot of DNA Variants vs Protein Clusters
 #'
 #' Stacked bars of the genotypes of the variants in each cluster, one panel per
@@ -638,8 +668,9 @@ generate_multi_barplot_variant_genotype <- function(
     cells = NULL
 ) {
     check_scigma_object(obj, "dna_variants")
-    check_variants(obj, variant_ids, "variant_ids", several = TRUE)
+    check_selected_variants(obj)
     check_flag(use_compass, "use_compass")
+    check_variants(obj, variant_ids, "variant_ids", several = TRUE, use_compass = use_compass)
     check_flag(show_origin, "show_origin")
     if (
         is.null(obj$seurat_object) ||
@@ -648,14 +679,7 @@ generate_multi_barplot_variant_genotype <- function(
         stop("Clusters not computed.")
     }
 
-    clusters <- obj$seurat_object@meta.data$seurat_clusters
-    names(clusters) <- rownames(obj$seurat_object@meta.data)
-    if (!is.null(cluster_subset)) {
-        clusters <- clusters[as.character(clusters) %in% as.character(cluster_subset)]
-    }
-    if (!is.null(cells)) {
-        clusters <- clusters[names(clusters) %in% cells]
-    }
+    clusters <- subset_clusters(obj, cluster_subset, cells)
 
     bars <- genotype_bar_data(
         obj,
@@ -797,8 +821,9 @@ generate_multi_barplot_gating_genotype <- function(
     show_origin = TRUE
 ) {
     check_scigma_object(obj, "dna_variants")
-    check_variants(obj, variant_ids, "variant_ids", several = TRUE)
+    check_selected_variants(obj)
     check_flag(use_compass, "use_compass")
+    check_variants(obj, variant_ids, "variant_ids", several = TRUE, use_compass = use_compass)
     check_strings(target_gate, "target_gate")
     check_flag(show_origin, "show_origin")
     if (is.null(obj$protein_gates)) {

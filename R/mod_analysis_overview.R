@@ -363,6 +363,16 @@ mod_analysis_overview_server <- function(id, ScIGMA_data) {
                 w,
                 "DNA variant filtering and annotation",
                 {
+                    # A wrong threshold must not cost the results of the previous filter
+                    check_filter_thresholds(
+                        min_dp = overview_preprocess_minDp,
+                        min_gq = overview_preprocess_minGq,
+                        vaf_ref = overview_preprocess_vafRef,
+                        vaf_hom = overview_preprocess_vafHom,
+                        vaf_het = overview_preprocess_vafHet,
+                        min_cell_pt = overview_preprocess_minCellPt,
+                        min_mut_cell_pt = overview_preprocess_minMutCellPt
+                    )
                     # Reset pipeline to raw data to prevent recursive subsetting overhead
                     ScIGMA_data$reset_analysis()
 

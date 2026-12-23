@@ -288,6 +288,9 @@ summarise_genotype_origin <- function(
     clone_of_cell <- as.character(clones[colnames(origin)])
     clone_levels <- if (is.factor(clones)) levels(clones) else sort(unique(as.character(clones)))
     clone_levels <- clone_levels[clone_levels %in% clone_of_cell]
+    if (length(clone_levels) == 0L) {
+        stop("None of the cells of the object has a clone: check the barcodes that name `clones`.", call. = FALSE)
+    }
     cells_of <- lapply(clone_levels, function(clone) which(clone_of_cell == clone))
     names(cells_of) <- clone_levels
 

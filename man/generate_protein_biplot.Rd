@@ -28,7 +28,7 @@ generate_protein_biplot(
 
 \item{logy}{Boolean. Apply log1p on the Y axis. Default FALSE.}
 
-\item{color_genotype}{Character vector indicating the clones to color (e.g., "1", "2"). If NULL or "None", uniform coloring.}
+\item{color_genotype}{Character vector indicating the clones to color (e.g., "clone_01"). If NULL or "None", uniform coloring.}
 
 \item{title}{The plot title.}
 

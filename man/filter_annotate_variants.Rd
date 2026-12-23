@@ -19,8 +19,8 @@ filter_annotate_variants(
 )
 }
 \arguments{
-\item{obj}{A \code{ScIGMA_object}, see \code{\link[=read_tapestri_h5]{read_tapestri_h5()}}. It is modified in
-place (R6 reference semantics) and returned invisibly.}
+\item{obj}{A \code{ScIGMA_object}, see \code{\link[=read_tapestri_h5]{read_tapestri_h5()}}. It is not modified: the
+filtered data are in the object returned.}
 
 \item{min_dp}{Numeric, at least 0. A call whose read depth is below this value
 is set to missing.}
@@ -59,12 +59,15 @@ genotypes still apply.}
 
 \item{annotation}{\code{NULL} (default) to query the VEP service, or a data frame
 with the annotation of the variants in the format that the query returns, one
-row per variant with its identifier in the column \code{original_variant}. The
+row per variant with its identifier in the column \code{original_variant} (the
+columns of the query that it does not have are filled with \code{NA}). The
 service is then not contacted: this is how the example of the package works
 offline.}
 }
 \value{
-The \code{ScIGMA_object}, invisibly.
+A new \code{ScIGMA_object} with the variants and the cells that are kept,
+invisibly: assign it, as in the example. Run this step before those of the
+proteins, whose gates and seeds are not copied to the new object.
 }
 \description{
 Keeps the genotype calls of good quality, the variants that are covered and

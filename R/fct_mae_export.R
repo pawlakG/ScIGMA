@@ -95,6 +95,9 @@ check_mae_to_save <- function(mae, file) {
     if (!is.character(file) || length(file) != 1L || is.na(file) || !nzchar(file)) {
         stop("`file` must be the path of the archive to write.", call. = FALSE)
     }
+    if (dir.exists(file)) {
+        stop("`file` must be the path of the archive to write, not a directory: ", file, call. = FALSE)
+    }
     if (!dir.exists(dirname(file))) {
         stop("The directory of `file` does not exist: ", dirname(file), call. = FALSE)
     }
@@ -175,6 +178,9 @@ write_metadata_matrices <- function(metadata, h5_path) {
 load_scigma_mae <- function(file, dir = tempfile("scigma_mae_")) {
     if (!is.character(file) || length(file) != 1L || is.na(file) || !file.exists(file)) {
         stop("`file` must be the path of an existing archive (.zip).", call. = FALSE)
+    }
+    if (!is.character(dir) || length(dir) != 1L || is.na(dir) || !nzchar(dir) || utils::file_test("-f", dir)) {
+        stop("`dir` must be the path of a directory, new or empty.", call. = FALSE)
     }
     root <- if (dir.exists(file)) file else extract_mae_archive(file, dir)
     root <- normalizePath(root)

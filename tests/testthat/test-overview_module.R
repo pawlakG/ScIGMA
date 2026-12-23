@@ -74,6 +74,43 @@ test_that("the filter step completes, and says so, when the annotation service i
     expect_match(notes[[1L]]$text, "annotation.*unavailable.*no internet")
 })
 
+test_that("a wrong threshold is reported and leaves the analysis as it was", {
+    data <- filter_test_object(filter_test_data())
+    data$mae_raw <- data$mae
+    data$dna.clones <- c(cell_1 = "clone_01")
+    before <- data$mae
+    notes <- character()
+    local_mocked_bindings(
+        showNotification = function(ui, ...) {
+            notes <<- c(notes, as.character(ui))
+            invisible(NULL)
+        },
+        .package = "shiny"
+    )
+    suppressWarnings(suppressMessages(shiny::testServer(
+        mod_analysis_overview_server,
+        args = list(ScIGMA_data = data),
+        {
+            gargoyle::init("dnaVariant_filtered", "launch_umap", "dataLoaded")
+            session$setInputs(
+                overview_preprocess_minDp = 10,
+                overview_preprocess_minGq = 30,
+                overview_preprocess_vafRef = 101,
+                overview_preprocess_vafHom = 95,
+                overview_preprocess_vafHet = 30,
+                overview_preprocess_minCellPt = 50,
+                overview_preprocess_minMutCellPt = 1,
+                dna_variant_filtering = 1
+            )
+            expect_false(session$isClosed())
+        }
+    )))
+    expect_length(notes, 1L)
+    expect_match(notes, "`vaf_ref` must be a single number from 0 to 100", fixed = TRUE)
+    expect_identical(data$dna.clones, c(cell_1 = "clone_01"))
+    expect_identical(data$mae, before)
+})
+
 test_that("the filter step uses the pre-selection and records it", {
     data <- filter_test_object(filter_test_data(seed = 4))
     data$mae_raw <- data$mae

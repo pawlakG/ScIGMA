@@ -97,6 +97,47 @@ check_strings <- function(x, name, choices = NULL, several = FALSE, what = "valu
     invisible(x)
 }
 
+#' Check the title of a figure
+#'
+#' @param x,name See [check_number()].
+#' @return `x`, invisibly; an error when there are several labels.
+#' @noRd
+check_label <- function(x, name) {
+    if (length(x) > 1L && !is.call(x)) {
+        stop(sprintf("`%s` must be a single label.", name), call. = FALSE)
+    }
+    invisible(x)
+}
+
+#' Give the labels of a factor
+#'
+#' The clones of the object are a factor: used as an index, a clone taken from it would be read as its code.
+#'
+#' @param x Value of an argument that names clones.
+#' @return The labels when `x` is a factor, `x` otherwise.
+#' @noRd
+factor_labels <- function(x) {
+    if (is.factor(x)) as.character(x) else x
+}
+
+#' Check the thresholds of the filter of the variants
+#'
+#' The application calls it before it removes the results of the previous filter.
+#'
+#' @param min_dp,min_gq,vaf_ref,vaf_hom,vaf_het,min_cell_pt,min_mut_cell_pt See [filter_annotate_variants()].
+#' @return `NULL`, invisibly; an error when one is wrong.
+#' @noRd
+check_filter_thresholds <- function(min_dp, min_gq, vaf_ref, vaf_hom, vaf_het, min_cell_pt, min_mut_cell_pt) {
+    check_number(min_dp, "min_dp")
+    check_number(min_gq, "min_gq")
+    check_number(vaf_ref, "vaf_ref", max = 100)
+    check_number(vaf_hom, "vaf_hom", max = 100)
+    check_number(vaf_het, "vaf_het", max = 100)
+    check_number(min_cell_pt, "min_cell_pt", max = 100)
+    check_number(min_mut_cell_pt, "min_mut_cell_pt", max = 100)
+    invisible(NULL)
+}
+
 #' Write the first values of a list
 #'
 #' @param x Character vector.
@@ -124,14 +165,50 @@ check_clone_figure <- function(min_native_pct = 0, use_compass = TRUE, show_orig
 #'
 #' @param obj A `ScIGMA_object`.
 #' @param x,name,several See [check_strings()].
-#' @return `x`, invisibly; an error unless they are row names of the DNA assays, each given once.
+#' @param use_compass Logical. The figure shows the genotypes of COMPASS (when it has been run).
+#' @return `x`, invisibly; an error unless they are row names of the DNA assays, each given once, and
+#'   variants for which COMPASS inferred a genotype when the figure shows them.
 #' @noRd
-check_variants <- function(obj, x, name, several = FALSE) {
+check_variants <- function(obj, x, name, several = FALSE, use_compass = FALSE) {
     check_strings(x, name, rownames(obj$mae[["dna_variants"]]), several = several, what = "variants")
     if (anyDuplicated(x)) {
         stop(sprintf("Each variant of `%s` must be given once.", name), call. = FALSE)
     }
+    # A variant that COMPASS was not given has no inferred genotype: every cell would be shown as missing
+    inferred <- if (isTRUE(use_compass)) S4Vectors::metadata(obj$mae)$compass$target_variants
+    if (!is.null(inferred) && !all(x %in% inferred)) {
+        stop(
+            sprintf("COMPASS was not given these variants of `%s`: %s. ", name, shorten_list(setdiff(x, inferred))),
+            "`use_compass = FALSE` shows their native genotypes.",
+            call. = FALSE
+        )
+    }
     invisible(x)
+}
+
+#' Check that the variants were annotated
+#'
+#' @param obj A `ScIGMA_object` with DNA assays.
+#' @return `obj`, invisibly; an error when [filter_annotate_variants()] was not run.
+#' @noRd
+check_annotated_variants <- function(obj) {
+    annotation <- colnames(SummarizedExperiment::rowData(obj$mae[["dna_variants"]]))
+    if (!all(c("gene", "variant_id") %in% annotation)) {
+        stop("Filter and annotate the variants first, see `filter_annotate_variants()`.", call. = FALSE)
+    }
+    invisible(obj)
+}
+
+#' Check that variants were selected
+#'
+#' @param obj A `ScIGMA_object`.
+#' @return `obj`, invisibly; an error when [select_variants()] was not run.
+#' @noRd
+check_selected_variants <- function(obj) {
+    if (is.null(obj$variants.filtered)) {
+        stop("Select the variants first, see `select_variants()`.", call. = FALSE)
+    }
+    invisible(obj)
 }
 
 #' Check a matrix of read counts, or the counts of one antibody

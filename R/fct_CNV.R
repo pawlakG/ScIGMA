@@ -418,17 +418,14 @@ process_cnv_to_clonal_profile <- function(
     }
 
     # Apply diploid normalization: 2 * Observed / Reference
-    clonal_profile_diploid <- apply(clonal_profile, 2, function(x) {
-        # Get the reference profile (amplicons x 1); a null median carries no
-        # information, so its ratio is undefined (NA) rather than Inf or NaN
-        ref <- clonal_profile[, diploid_ref]
-        ref[!is.na(ref) & ref == 0] <- NA
+    # The reference profile has one value per amplicon; a null median carries no
+    # information, so its ratio is undefined (NA) rather than Inf or NaN
+    ref <- clonal_profile[, diploid_ref]
+    ref[!is.na(ref) & ref == 0] <- NA
 
-        # Calculate the ratio and multiply by 2 (2N assumption for the reference)
-        return(2 * x / ref)
-    })
-
-    return(clonal_profile_diploid)
+    # Each column (clone) is divided by the reference (2N assumption); the result
+    # stays a matrix when only one amplicon is left
+    2 * clonal_profile / ref
 }
 
 
@@ -887,7 +884,16 @@ check_cnv_figure <- function(obj, features, projection_type) {
         stop("The ploidy matrix (obj$ploidy.mtx) is missing, see `run_cnv_analysis()`.", call. = FALSE)
     }
     if (length(features) > 0L) {
-        check_strings(features, "features", several = TRUE)
+        amplicons <- amplicon_gene_table(obj$mae)
+        chromosomes <- unique(paste0("chr", sub("^chr", "", amplicons$chrom)))
+        check_strings(
+            features, "features",
+            choices = c(chromosomes, sort(unique(amplicons$symbol))), several = TRUE,
+            what = "chromosomes or genes"
+        )
+        if (length(unique(features %in% chromosomes)) > 1L) {
+            stop("`features` must be chromosomes or genes, not both.", call. = FALSE)
+        }
     }
     check_strings(
         projection_type, "projection_type",
@@ -1046,6 +1052,7 @@ generate_cnv_lineplot_filtered <- function(
     if (is.null(clone)) {
         clone <- rownames(mat_data)[1]
     }
+    clone <- factor_labels(clone)
     check_strings(clone, "clone", rownames(mat_data), what = "clone")
 
     cnv_id_table <- amplicon_gene_table(obj$mae)

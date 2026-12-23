@@ -13,7 +13,7 @@ mod_analysis_Protein_ui <- function(id) {
 #' analysis_right_Protein Server Functions
 #'
 #' @noRd
-#' @import ggplot2
+#' @importFrom ggplot2 aes facet_wrap geom_point ggplot ggsave scale_color_viridis_c xlab ylab
 #' @importFrom ggprism theme_prism
 #' @importFrom plotly renderPlotly plot_ly layout event_data toWebGL config
 #' @importFrom shiny moduleServer reactiveValues observe req updateSelectInput updateTextInput renderUI renderText actionLink div observeEvent

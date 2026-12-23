@@ -3,7 +3,8 @@
 #' @param request Internal parameter for `{shiny}`.
 #'     DO NOT REMOVE.
 #' @import shiny
-#' @import bslib
+#' @importFrom bslib accordion accordion_panel bs_theme card card_body card_header nav_panel
+#'   navbar_options navset_card_underline page_navbar
 #' @importFrom shinyWidgets radioGroupButtons actionBttn sliderTextInput virtualSelectInput pickerInput pickerOptions updatePickerInput
 #' @noRd
 app_ui <- function(request) {

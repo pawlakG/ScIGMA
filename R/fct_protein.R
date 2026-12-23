@@ -8,7 +8,6 @@
 #' to non-negative values.
 #'
 #' @param obj A `ScIGMA_object` (R6).
-#' @import compositions
 #' @return The `ScIGMA_object`, with the normalized counts in the assay
 #'   `normalized` of the `proteins` experiment and the method,
 #'   `"CLR normalized"`, in

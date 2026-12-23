@@ -24,6 +24,9 @@
     \item COMPASS runs its chains within the limit of OpenMP threads of the
       user (\code{OMP_NUM_THREADS}) and no longer changes it for the rest of
       the session. The results are the same.
+    \item Under Windows (x86_64), a COMPASS run with fewer chains than an
+      earlier run of the same R session could stop R (heap corruption). The
+      messages of a chain are no longer kept in the storage of its thread.
     \item Only shiny is still imported as a whole package; the functions of the
       others are imported one by one. InteractiveComplexHeatmap, which was
       not used, is no longer a dependency.

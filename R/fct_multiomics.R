@@ -233,6 +233,8 @@ generate_multi_umap_dna_clones <- function(
     below_threshold = c("grey", "remove")
 ) {
     below_threshold <- match.arg(below_threshold)
+    check_scigma_object(obj)
+    check_clone_figure(min_native_pct, use_compass, show_origin)
     if (
         is.null(obj$seurat_object) || is.null(obj$seurat_object@reductions$umap)
     ) {
@@ -360,6 +362,10 @@ generate_multi_umap_dna_genotype <- function(
     use_compass = TRUE,
     show_origin = TRUE
 ) {
+    check_scigma_object(obj, "dna_variants")
+    check_variants(obj, variant_id, "variant_id")
+    check_flag(use_compass, "use_compass")
+    check_flag(show_origin, "show_origin")
     plot_df <- genotype_umap_data(obj, variant_id, use_compass, show_origin)
     with_origin <- "Origin" %in% colnames(plot_df)
 
@@ -442,6 +448,8 @@ generate_multi_barplot_clones_per_cluster <- function(
     show_origin = TRUE,
     min_native_pct = 0
 ) {
+    check_scigma_object(obj)
+    check_clone_figure(min_native_pct, use_compass, show_origin)
     if (
         is.null(obj$seurat_object) ||
             !"seurat_clusters" %in% colnames(obj$seurat_object@meta.data)
@@ -629,6 +637,10 @@ generate_multi_barplot_variant_genotype <- function(
     cluster_subset = NULL,
     cells = NULL
 ) {
+    check_scigma_object(obj, "dna_variants")
+    check_variants(obj, variant_ids, "variant_ids", several = TRUE)
+    check_flag(use_compass, "use_compass")
+    check_flag(show_origin, "show_origin")
     if (
         is.null(obj$seurat_object) ||
             !"seurat_clusters" %in% colnames(obj$seurat_object@meta.data)
@@ -784,6 +796,11 @@ generate_multi_barplot_gating_genotype <- function(
     target_gate = "All",
     show_origin = TRUE
 ) {
+    check_scigma_object(obj, "dna_variants")
+    check_variants(obj, variant_ids, "variant_ids", several = TRUE)
+    check_flag(use_compass, "use_compass")
+    check_strings(target_gate, "target_gate")
+    check_flag(show_origin, "show_origin")
     if (is.null(obj$protein_gates)) {
         stop("No protein gates defined.")
     }
@@ -883,6 +900,8 @@ generate_multi_barplot_clones_per_gate <- function(
     show_origin = TRUE,
     min_native_pct = 0
 ) {
+    check_scigma_object(obj)
+    check_clone_figure(min_native_pct, use_compass, show_origin)
     if (is.null(obj$protein_gates)) {
         stop("No protein gates defined.")
     }

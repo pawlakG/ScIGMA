@@ -9,7 +9,7 @@ run_protein_clustering(obj, resolution = 0.8, seed = NULL)
 \arguments{
 \item{obj}{A ScIGMA_object (R6) containing a valid seurat_object with PCA computed.}
 
-\item{resolution}{Numeric. Resolution parameter for FindClusters (modularity optimization). Default is 0.8.}
+\item{resolution}{Numeric, at least 0. Resolution parameter for FindClusters (modularity optimization). Default is 0.8.}
 
 \item{seed}{Integer or \code{NULL}. Seed of the Louvain optimisation. \code{NULL} uses
 \code{getOption("ScIGMA.seed")} and otherwise the default seed, 42. The seed is

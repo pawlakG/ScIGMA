@@ -17,15 +17,16 @@ run_protein_umap(
 \item{obj}{A \code{ScIGMA_object} after \code{\link[=run_protein_pca]{run_protein_pca()}}. It is modified in place
 and returned invisibly.}
 
-\item{features}{Character vector of the markers to build the UMAP on, or \code{NULL}
-to use the first \code{dims} principal components.}
+\item{features}{Character vector of the markers to build the UMAP on (two or
+more), or \code{NULL} to use the first \code{dims} principal components.}
 
-\item{dims}{Number of principal components used when \code{features} is \code{NULL}
-(all but two of the markers by default).}
+\item{dims}{Number of principal components used when \code{features} is \code{NULL}, from
+2 to the number of components (all but two of the markers by default).}
 
-\item{n_neighbors}{Integer. Size of the neighbourhood.}
+\item{n_neighbors}{Integer, at least 2. Size of the neighbourhood.}
 
-\item{min_dist}{Numeric. Minimum distance between points in the embedding.}
+\item{min_dist}{Numeric, at least 0. Minimum distance between points in the
+embedding.}
 
 \item{seed}{Integer seed, or \code{NULL} for the seed of the package (option
 \code{ScIGMA.seed}, 42 by default).}

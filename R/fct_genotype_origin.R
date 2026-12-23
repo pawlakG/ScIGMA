@@ -259,6 +259,12 @@ summarise_genotype_origin <- function(
     clones = NULL
 ) {
     by <- match.arg(by)
+    if (!inherits(obj, c("ScIGMA_object", "MultiAssayExperiment"))) {
+        stop("`obj` must be a ScIGMA_object or a MultiAssayExperiment.", call. = FALSE)
+    }
+    if (!is.null(clones) && (!is.atomic(clones) || is.null(names(clones)))) {
+        stop("`clones` must be a factor or a vector named by the barcodes of the cells.", call. = FALSE)
+    }
     origin <- compass_origin_matrix(obj)
 
     if (by == "overall") {

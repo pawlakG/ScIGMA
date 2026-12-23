@@ -9,9 +9,9 @@ normalize_protein_dsb(obj, min_bg_counts = 10, max_bg_counts = 500)
 \arguments{
 \item{obj}{A \code{ScIGMA_object} (R6).}
 
-\item{min_bg_counts}{Minimum number of background counts to include an empty droplet.}
-
-\item{max_bg_counts}{Maximum number of background counts to include an empty droplet.}
+\item{min_bg_counts, max_bg_counts}{Numbers, at least 0. An empty droplet is part of
+the background when its number of counts is strictly between the two;
+\code{max_bg_counts = Inf} sets no upper limit.}
 }
 \value{
 The \code{ScIGMA_object}, with the normalized counts in the assay

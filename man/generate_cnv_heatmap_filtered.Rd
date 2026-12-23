@@ -16,7 +16,7 @@ generate_cnv_heatmap_filtered(
 
 \item{features}{Selection vector for the X axis (e.g., c("chr1", "chr2") or c("TP53", "KRAS")). If NULL, displays all.}
 
-\item{projection_type}{Chosen projection type ("Position" or "Genes").}
+\item{projection_type}{\code{"Position"} or \code{"Genes"} (\code{"Genes+amplicons"} is the same).}
 
 \item{show_origin}{Logical. No longer used: the heatmap names the clones only
 (the size and the share of native genotype calls of a clone are in the title

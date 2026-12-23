@@ -17,7 +17,8 @@ run_protein_pca(
 
 \item{norm_method}{One of \code{"DSB"} (default), \code{"NSP"}, \code{"CLR"} and \code{"asinh"}.}
 
-\item{asinh_cofactor}{Cofactor of the arcsinh normalization (5 by default).}
+\item{asinh_cofactor}{Cofactor of the arcsinh normalization, a positive number
+(5 by default).}
 
 \item{seed}{Integer seed of the random steps, or \code{NULL} for the seed of the
 package (option \code{ScIGMA.seed}, 42 by default).}

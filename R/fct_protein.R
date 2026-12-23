@@ -56,6 +56,7 @@ normalize_protein_clr <- function(obj) {
 #' SummarizedExperiment::assayNames(obj$mae[["proteins"]])
 #' @export
 normalize_protein_nsp <- function(obj, seed = NULL) {
+    check_scigma_object(obj, "proteins")
     seed <- scigma_seed(seed)
     scigma_log_seed("NSP normalization", seed, obj)
 
@@ -87,7 +88,7 @@ normalize_protein_nsp <- function(obj, seed = NULL) {
 #' Normalizes protein expression data using asinh transformation.
 #'
 #' @param obj A `ScIGMA_object` (R6).
-#' @param cofactor Numeric. The cofactor for asinh transformation.
+#' @param cofactor Positive number. The cofactor for asinh transformation.
 #'
 #' @return The `ScIGMA_object`, with the normalized counts in the assay
 #'   `normalized` of the `proteins` experiment and the method,
@@ -100,6 +101,8 @@ normalize_protein_nsp <- function(obj, seed = NULL) {
 #' SummarizedExperiment::assayNames(obj$mae[["proteins"]])
 #' @export
 normalize_protein_asinh <- function(obj, cofactor = 5) {
+    check_scigma_object(obj, "proteins")
+    check_number(cofactor, "cofactor", positive = TRUE)
     counts <- SummarizedExperiment::assay(obj$mae[["proteins"]], "counts")
     counts_ram <- as.matrix(counts)
     
@@ -200,8 +203,9 @@ plot_protein_barplot <- function(obj, title = "Protein Percentage Distribution")
 #' noise using empty droplets.
 #'
 #' @param obj A `ScIGMA_object` (R6).
-#' @param min_bg_counts Minimum number of background counts to include an empty droplet.
-#' @param max_bg_counts Maximum number of background counts to include an empty droplet.
+#' @param min_bg_counts,max_bg_counts Numbers, at least 0. An empty droplet is part of
+#'   the background when its number of counts is strictly between the two;
+#'   `max_bg_counts = Inf` sets no upper limit.
 #'
 #' @return The `ScIGMA_object`, with the normalized counts in the assay
 #'   `normalized` of the `proteins` experiment and the method,
@@ -215,6 +219,12 @@ plot_protein_barplot <- function(obj, title = "Protein Percentage Distribution")
 #' SummarizedExperiment::assayNames(obj$mae[["proteins"]])
 #' @export
 normalize_protein_dsb <- function(obj, min_bg_counts = 10, max_bg_counts = 500) {
+    check_scigma_object(obj, "proteins")
+    check_number(min_bg_counts, "min_bg_counts")
+    check_number(max_bg_counts, "max_bg_counts", infinite = TRUE)
+    if (max_bg_counts <= min_bg_counts) {
+        stop("`max_bg_counts` must be greater than `min_bg_counts`.", call. = FALSE)
+    }
     cells_mtx <- SummarizedExperiment::assay(obj$mae[["proteins"]], "counts")
     empty_mtx_delayed <- obj$get_empty_drops()
     
@@ -325,7 +335,7 @@ compute_umap_metrics <- function(high_dim_mat, low_dim_mat, k = 15, sample_size 
 #' Run Unsupervised Clustering on Protein Markers
 #' @description Headless wrapper for Seurat-based unsupervised clustering on protein data.
 #' @param obj A ScIGMA_object (R6) containing a valid seurat_object with PCA computed.
-#' @param resolution Numeric. Resolution parameter for FindClusters (modularity optimization). Default is 0.8.
+#' @param resolution Numeric, at least 0. Resolution parameter for FindClusters (modularity optimization). Default is 0.8.
 #' @param seed Integer or `NULL`. Seed of the Louvain optimisation. `NULL` uses
 #'   `getOption("ScIGMA.seed")` and otherwise the default seed, 42. The seed is
 #'   recorded in `obj$seed_log`.
@@ -338,6 +348,8 @@ compute_umap_metrics <- function(high_dim_mat, low_dim_mat, k = 15, sample_size 
 #' table(obj$seurat_object$seurat_clusters)
 #' @export
 run_protein_clustering <- function(obj, resolution = 0.8, seed = NULL) {
+    check_scigma_object(obj)
+    check_number(resolution, "resolution")
     if (is.null(obj$seurat_object)) {
         stop("seurat_object is missing. Run PCA/UMAP steps first.")
     }
@@ -380,6 +392,7 @@ run_protein_clustering <- function(obj, resolution = 0.8, seed = NULL) {
 #' generate_protein_ridgeplot(obj, markers = c("CD34", "CD19", "CD33"))
 #' @export
 generate_protein_ridgeplot <- function(obj, markers = NULL) {
+    check_scigma_object(obj, "proteins")
     render_protein_ridge_plot(obj, markers = markers)
 }
 
@@ -524,23 +537,23 @@ generate_protein_heatmap <- function(
     show_origin = TRUE
 ) {
     mode <- match.arg(mode)
+    check_scigma_object(obj)
+    check_flag(cluster_proteins, "cluster_proteins")
+    check_flag(cluster_within_clones, "cluster_within_clones")
+    check_flag(cluster_clones, "cluster_clones")
+    check_flag(include_unassigned, "include_unassigned")
+    check_flag(show_origin, "show_origin")
+    if (length(exclude) > 0L) {
+        check_strings(exclude, "exclude", several = TRUE)
+    }
     if (is.null(obj$dna.clones)) {
         stop(
             "Missing clonal assignment (obj$dna.clones): infer the clones in the DNA analysis first.",
             call. = FALSE
         )
     }
-    if (!is.numeric(clip) || length(clip) != 1L || is.na(clip) || clip <= 0) {
-        stop("`clip` must be a single positive number.", call. = FALSE)
-    }
-    if (
-        !is.numeric(max_cells_per_clone) ||
-            length(max_cells_per_clone) != 1L ||
-            is.na(max_cells_per_clone) ||
-            max_cells_per_clone < 1
-    ) {
-        stop("`max_cells_per_clone` must be a single number, at least 1.", call. = FALSE)
-    }
+    check_number(clip, "clip", positive = TRUE, infinite = TRUE)
+    check_number(max_cells_per_clone, "max_cells_per_clone", min = 1, infinite = TRUE)
     seed <- scigma_local_seed(seed)
 
     zscores <- protein_zscore_matrix(obj, clip = clip)
@@ -732,6 +745,7 @@ generate_protein_heatmap <- function(
 #' generate_protein_barplot(obj)
 #' @export
 generate_protein_barplot <- function(obj, title = "Protein Percentage Distribution") {
+    check_scigma_object(obj, "proteins")
     plot_protein_barplot(obj, title = title)
 }
 
@@ -776,9 +790,12 @@ generate_protein_biplot <- function(
     below_threshold = c("grey", "remove")
 ) {
     below_threshold <- match.arg(below_threshold)
-    if (!"proteins" %in% names(obj$mae)) {
-        stop("The 'proteins' matrix is missing from the MAE object.")
-    }
+    check_scigma_object(obj, "proteins")
+    check_strings(xvar, "xvar")
+    check_strings(yvar, "yvar")
+    check_flag(logx, "logx")
+    check_flag(logy, "logy")
+    check_clone_figure(min_native_pct, show_origin = show_origin)
 
     # Prism style copied from the Shiny module
     prism_axis_style <- list(
@@ -823,6 +840,10 @@ generate_protein_biplot <- function(
 
     if (!is.null(color_genotype) && !identical(color_genotype, "None")) {
         if (is.null(obj$dna.clones)) stop("Missing clonal assignment (obj$dna.clones).")
+        check_strings(
+            color_genotype, "color_genotype",
+            choices = c("None", levels(factor(obj$dna.clones))), several = TRUE, what = "clones"
+        )
 
         restriction <- restrict_clones_by_native_support(
             obj, obj$dna.clones, use_compass = TRUE, min_native_pct, below_threshold
@@ -964,6 +985,7 @@ generate_protein_biplot <- function(
 #' generate_protein_umap(obj)
 #' @export
 generate_protein_umap <- function(obj) {
+    check_scigma_object(obj)
     if (is.null(obj$seurat_object) || is.null(obj$seurat_object@reductions$umap)) {
         stop("UMAP not computed.")
     }
@@ -997,10 +1019,10 @@ generate_protein_umap <- function(obj) {
 #' generate_protein_umap_markers(obj, c("CD19", "CD33"))
 #' @export
 generate_protein_umap_markers <- function(obj, markers, clip = 3) {
+    check_scigma_object(obj)
     if (is.null(obj$seurat_object) || is.null(obj$seurat_object@reductions$umap)) stop("UMAP not computed.")
-    if (!is.numeric(clip) || length(clip) != 1L || is.na(clip) || clip <= 0) {
-        stop("`clip` must be a single positive number.", call. = FALSE)
-    }
+    check_strings(markers, "markers", several = TRUE)
+    check_number(clip, "clip", positive = TRUE, infinite = TRUE)
     umap_df <- as.data.frame(obj$seurat_object@reductions$umap@cell.embeddings)
     umap_df$barcode <- rownames(umap_df)
 
@@ -1045,6 +1067,7 @@ generate_protein_umap_markers <- function(obj, markers, clip = 3) {
 #' generate_protein_umap_gating(obj)
 #' @export
 generate_protein_umap_gating <- function(obj) {
+    check_scigma_object(obj)
     if (is.null(obj$seurat_object) || is.null(obj$seurat_object@reductions$umap)) stop("UMAP not computed.")
     umap_df <- as.data.frame(obj$seurat_object@reductions$umap@cell.embeddings)
     umap_df$barcode <- rownames(umap_df)
@@ -1082,6 +1105,7 @@ generate_protein_umap_gating <- function(obj) {
 #' generate_protein_umap_clustering(obj)
 #' @export
 generate_protein_umap_clustering <- function(obj) {
+    check_scigma_object(obj)
     if (is.null(obj$seurat_object) || is.null(obj$seurat_object@reductions$umap)) stop("UMAP not computed.")
     if (!"seurat_clusters" %in% colnames(obj$seurat_object@meta.data)) stop("Clustering not computed.")
     

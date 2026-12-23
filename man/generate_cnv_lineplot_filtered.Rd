@@ -17,9 +17,10 @@ generate_cnv_lineplot_filtered(
 
 \item{features}{Optional vector of chromosomes (e.g., "chr1") or genes (e.g., "TP53") to filter.}
 
-\item{projection_type}{"Position" or "Genes+amplicons".}
+\item{projection_type}{\code{"Position"} or \code{"Genes+amplicons"} (\code{"Genes"} is the same).}
 
-\item{clone}{The name of the clone to display (default is the first available).}
+\item{clone}{The name of the clone to display, one of \code{colnames(obj$ploidy.mtx)}
+(\code{NULL}, the default, for the first one).}
 
 \item{show_origin}{Logical. Give, in the title, the size of the clone and the
 share of the genotype calls of its cells that are native (after COMPASS the

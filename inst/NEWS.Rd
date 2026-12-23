@@ -14,6 +14,16 @@
       \code{chain_length} and \code{patient_sex} before it reads the data. The
       C++ interface checks its inputs too, and a run in which no chain gives
       a valid score ends with an R error.
+    \item The other exported functions check their arguments too, and stop with
+      a message that names the argument. Some wrong values were accepted
+      before: \code{filter_annotate_variants(min_dp = "a")} gave an empty
+      object, \code{normalize_protein_asinh()} took a null or negative
+      cofactor, \code{use_compass = "yes"} was read as \code{FALSE}, and an
+      unknown clone in \code{generate_protein_biplot()} was ignored. The
+      results with valid arguments are the same.
+    \item \code{generate_cnv_lineplot_filtered()} shows the first clone when
+      \code{clone} is not given, as documented (it gave an error), and
+      \code{select_variants()} accepts a variant given twice.
     \item ScIGMA no longer changes the options of the R session: the upload
       limit of 2 GB is set while the application runs only, and a limit set
       by the user is kept; the NSP normalization restores the progress bar

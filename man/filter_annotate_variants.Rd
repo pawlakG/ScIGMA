@@ -22,26 +22,27 @@ filter_annotate_variants(
 \item{obj}{A \code{ScIGMA_object}, see \code{\link[=read_tapestri_h5]{read_tapestri_h5()}}. It is modified in
 place (R6 reference semantics) and returned invisibly.}
 
-\item{min_dp}{Integer. A call whose read depth is below this value is set to
-missing.}
+\item{min_dp}{Numeric, at least 0. A call whose read depth is below this value
+is set to missing.}
 
-\item{min_gq}{Integer. A call whose genotype quality is below this value is
-set to missing.}
+\item{min_gq}{Numeric, at least 0. A call whose genotype quality is below this
+value is set to missing.}
 
-\item{vaf_ref}{Numeric. A reference call whose allele frequency (percent) is
-above this value is set to missing.}
+\item{vaf_ref}{Numeric, 0 to 100. A reference call whose allele frequency
+(percent) is above this value is set to missing.}
 
-\item{vaf_hom}{Numeric. A homozygous alternate call whose allele frequency
-(percent) is below this value is set to missing.}
+\item{vaf_hom}{Numeric, 0 to 100. A homozygous alternate call whose allele
+frequency (percent) is below this value is set to missing.}
 
-\item{vaf_het}{Numeric. A heterozygous call whose allele frequency (percent)
-is below this value is set to missing: it is a minimum, not a maximum.}
+\item{vaf_het}{Numeric, 0 to 100. A heterozygous call whose allele frequency
+(percent) is below this value is set to missing: it is a minimum, not a
+maximum.}
 
-\item{min_cell_pt}{Numeric. Percentage of the cells in which a variant must
+\item{min_cell_pt}{Numeric, 0 to 100. Percentage of the cells in which a variant must
 have a call, and percentage of the variants at which a cell must have a
 call, to be kept (see Details).}
 
-\item{min_mut_cell_pt}{Numeric. Percentage of the cells in which a variant
+\item{min_mut_cell_pt}{Numeric, 0 to 100. Percentage of the cells in which a variant
 must be mutated to be kept. With the default (10), a variant mutated in 10
 percent of the cells or fewer is removed, so a subclone smaller than that
 is not seen: lower it (for example to 1) to look for rare subclones;

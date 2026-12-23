@@ -279,7 +279,12 @@ read_tapestri_h5 <- function(
     omic_type = c("DNA+protein", "DNA")
 ) {
     omic_type <- match.arg(omic_type)
-    stopifnot(file.exists(filepath))
+    if (!is.character(filepath) || length(filepath) != 1L || !utils::file_test("-f", filepath)) {
+        stop("`filepath` must be the path of an existing .h5 file.", call. = FALSE)
+    }
+    if (length(sample_name) != 1L || is.na(sample_name)) {
+        stop("`sample_name` must be a single name.", call. = FALSE)
+    }
 
     if (omic_type == "DNA+protein") {
         proteins <- .h5read_char(filepath, "/assays/protein_read_counts/ca/id")

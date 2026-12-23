@@ -23,23 +23,24 @@ modified in place and returned invisibly.}
 \code{levels(obj$dna.clones)}). The method assumes that this clone is diploid on
 most amplicons; the ploidies of the other clones are relative to it.}
 
-\item{amp_completeness}{Numeric. A cell is kept when this percentage of the
+\item{amp_completeness}{Numeric, 0 to 100. A cell is kept when this percentage of the
 amplicons have more than \code{amp_read_depth} reads in it.}
 
-\item{amp_read_depth}{Numeric. Reads that an amplicon must exceed in a cell to
+\item{amp_read_depth}{Numeric, at least 0. Reads that an amplicon must exceed in a cell to
 count as complete.}
 
-\item{mean_cell_read_depth}{Numeric. An amplicon stays when its mean read count
-over the kept cells is at least this value.}
+\item{mean_cell_read_depth}{Numeric, at least 0. An amplicon stays when its mean
+read count over the kept cells is at least this value.}
 
 \item{use_compass_clones}{Logical. Use the COMPASS clones (\code{TRUE}) or the clones
 of the native calls (\code{FALSE}, the default).}
 
-\item{min_native_pct}{Numeric. With the COMPASS clones, cells whose share of
-native genotype calls is below this percentage are left out (0 keeps all).}
+\item{min_native_pct}{Numeric, 0 to 100. With the COMPASS clones, cells whose
+share of native genotype calls is below this percentage are left out (0 keeps
+all).}
 
 \item{exclude_clone}{Name of a clone left out of the profile (\code{"small"}, the
-group of the rare clones, by default).}
+group of the rare clones, by default), or \code{NULL} to keep them all.}
 }
 \value{
 The \code{ScIGMA_object}, invisibly.

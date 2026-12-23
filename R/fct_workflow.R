@@ -41,11 +41,9 @@
 #' table(obj$dna.clones)
 #' @export
 select_variants <- function(obj, variant_ids) {
+    check_scigma_object(obj, "dna_variants")
     if (!is.character(variant_ids) || length(variant_ids) == 0L || anyNA(variant_ids)) {
         stop("`variant_ids` must be a character vector of variant identifiers.", call. = FALSE)
-    }
-    if (is.null(obj$mae[["dna_variants"]])) {
-        stop("The object has no `dna_variants` experiment.", call. = FALSE)
     }
     annotation <- as.data.frame(SummarizedExperiment::rowData(obj$mae[["dna_variants"]]))
     position <- match(variant_ids, annotation$variant_id)
@@ -58,7 +56,7 @@ select_variants <- function(obj, variant_ids) {
             call. = FALSE
         )
     }
-    selected <- annotation[position, , drop = FALSE]
+    selected <- annotation[unique(position), , drop = FALSE] # a variant given twice counts once
     selected$label <- paste(selected$protein, selected$cdna, sep = " / ")
     obj$variants.filtered <- selected
     build_native_clones(obj, selected)
@@ -98,18 +96,19 @@ select_variants <- function(obj, variant_ids) {
 #' @param diploid_reference Name of the clone used as the diploid reference (see
 #'   `levels(obj$dna.clones)`). The method assumes that this clone is diploid on
 #'   most amplicons; the ploidies of the other clones are relative to it.
-#' @param amp_completeness Numeric. A cell is kept when this percentage of the
+#' @param amp_completeness Numeric, 0 to 100. A cell is kept when this percentage of the
 #'   amplicons have more than `amp_read_depth` reads in it.
-#' @param amp_read_depth Numeric. Reads that an amplicon must exceed in a cell to
+#' @param amp_read_depth Numeric, at least 0. Reads that an amplicon must exceed in a cell to
 #'   count as complete.
-#' @param mean_cell_read_depth Numeric. An amplicon stays when its mean read count
-#'   over the kept cells is at least this value.
+#' @param mean_cell_read_depth Numeric, at least 0. An amplicon stays when its mean
+#'   read count over the kept cells is at least this value.
 #' @param use_compass_clones Logical. Use the COMPASS clones (`TRUE`) or the clones
 #'   of the native calls (`FALSE`, the default).
-#' @param min_native_pct Numeric. With the COMPASS clones, cells whose share of
-#'   native genotype calls is below this percentage are left out (0 keeps all).
+#' @param min_native_pct Numeric, 0 to 100. With the COMPASS clones, cells whose
+#'   share of native genotype calls is below this percentage are left out (0 keeps
+#'   all).
 #' @param exclude_clone Name of a clone left out of the profile (`"small"`, the
-#'   group of the rare clones, by default).
+#'   group of the rare clones, by default), or `NULL` to keep them all.
 #' @return The `ScIGMA_object`, invisibly.
 #' @examples
 #' example_file <- system.file("extdata", "ScIGMA_example.h5", package = "ScIGMA")
@@ -140,12 +139,21 @@ run_cnv_analysis <- function(
     min_native_pct = 0,
     exclude_clone = "small"
 ) {
+    # Checked before the object is modified
+    check_scigma_object(obj)
+    check_strings(diploid_reference, "diploid_reference")
+    check_number(amp_completeness, "amp_completeness", max = 100)
+    check_number(amp_read_depth, "amp_read_depth")
+    check_number(mean_cell_read_depth, "mean_cell_read_depth")
+    check_flag(use_compass_clones, "use_compass_clones")
+    check_number(min_native_pct, "min_native_pct", max = 100)
+    if (!is.null(exclude_clone) && !identical(as.character(exclude_clone), NA_character_)) {
+        check_strings(exclude_clone, "exclude_clone")
+    }
     if (is.null(obj$variants.filtered) || is.null(obj$dna.clones)) {
         stop("Select the variants first, see `select_variants()`.", call. = FALSE)
     }
-    if (is.null(obj$mae[["amplicons"]])) {
-        stop("The object has no `amplicons` experiment.", call. = FALSE)
-    }
+    check_scigma_object(obj, "amplicons")
     clones <- if (isTRUE(use_compass_clones)) {
         generate_dna_variant_heatmap(
             obj = obj,
@@ -157,10 +165,14 @@ run_cnv_analysis <- function(
     } else {
         select_dna_clones(obj, use_compass = FALSE)
     }
+    check_strings(
+        diploid_reference, "diploid_reference",
+        choices = setdiff(levels(factor(clones)), exclude_clone), what = "clone"
+    )
     obj$cnv.active.clones <- cnv_active_clones(
         obj,
         clones,
-        native_pct_value(min_native_pct),
+        min_native_pct,
         use_compass = isTRUE(use_compass_clones)
     )
     obj$cnv_dp_filtered <- filter_cnv_matrix_by_completeness(
@@ -174,7 +186,7 @@ run_cnv_analysis <- function(
         obj$cnv_dp_filtered,
         obj$cnv.active.clones,
         diploid_ref = diploid_reference,
-        exclude_clone = exclude_clone
+        exclude_clone = if (is.null(exclude_clone)) NA_character_ else exclude_clone
     )
     invisible(obj)
 }
@@ -232,7 +244,8 @@ muffle_seurat_fit_warnings <- function(expr) {
 #' @param obj A `ScIGMA_object` with a `proteins` experiment, see
 #'   [read_tapestri_h5()]. It is modified in place and returned invisibly.
 #' @param norm_method One of `"DSB"` (default), `"NSP"`, `"CLR"` and `"asinh"`.
-#' @param asinh_cofactor Cofactor of the arcsinh normalization (5 by default).
+#' @param asinh_cofactor Cofactor of the arcsinh normalization, a positive number
+#'   (5 by default).
 #' @param seed Integer seed of the random steps, or `NULL` for the seed of the
 #'   package (option `ScIGMA.seed`, 42 by default).
 #' @return The `ScIGMA_object`, invisibly.
@@ -249,9 +262,9 @@ run_protein_pca <- function(
     seed = NULL
 ) {
     norm_method <- match.arg(norm_method)
-    if (is.null(obj$mae[["proteins"]])) {
-        stop("The object has no `proteins` experiment.", call. = FALSE)
-    }
+    check_scigma_object(obj, "proteins")
+    check_number(asinh_cofactor, "asinh_cofactor", positive = TRUE)
+    seed <- scigma_seed(seed)
     rownames(obj$mae[["proteins"]]) <- sanitize_protein_markers(rownames(obj$mae[["proteins"]]))
     # protein_run_pca() returns the Seurat object; the application also gives it a progress function
     obj$seurat_object <- muffle_seurat_fit_warnings(protein_run_pca(
@@ -271,12 +284,13 @@ run_protein_pca <- function(
 #'
 #' @param obj A `ScIGMA_object` after [run_protein_pca()]. It is modified in place
 #'   and returned invisibly.
-#' @param features Character vector of the markers to build the UMAP on, or `NULL`
-#'   to use the first `dims` principal components.
-#' @param dims Number of principal components used when `features` is `NULL`
-#'   (all but two of the markers by default).
-#' @param n_neighbors Integer. Size of the neighbourhood.
-#' @param min_dist Numeric. Minimum distance between points in the embedding.
+#' @param features Character vector of the markers to build the UMAP on (two or
+#'   more), or `NULL` to use the first `dims` principal components.
+#' @param dims Number of principal components used when `features` is `NULL`, from
+#'   2 to the number of components (all but two of the markers by default).
+#' @param n_neighbors Integer, at least 2. Size of the neighbourhood.
+#' @param min_dist Numeric, at least 0. Minimum distance between points in the
+#'   embedding.
 #' @param seed Integer seed, or `NULL` for the seed of the package (option
 #'   `ScIGMA.seed`, 42 by default).
 #' @return The `ScIGMA_object`, invisibly. The embedding is the `umap` reduction of
@@ -296,9 +310,18 @@ run_protein_umap <- function(
     min_dist = 0.2,
     seed = NULL
 ) {
+    check_scigma_object(obj)
     if (is.null(obj$seurat_object)) {
         stop("The proteins have no PCA yet, see `run_protein_pca()`.", call. = FALSE)
     }
+    if (!is.null(features)) {
+        check_strings(features, "features", rownames(obj$seurat_object), several = TRUE, what = "markers")
+    }
+    if (!is.null(dims)) {
+        check_count(dims, "dims", max = ncol(obj$seurat_object@reductions$pca@cell.embeddings), min = 2L)
+    }
+    check_count(n_neighbors, "n_neighbors", min = 2L)
+    check_number(min_dist, "min_dist")
     seed <- scigma_seed(seed)
     scigma_log_seed("UMAP", seed, obj)
     if (!is.null(features)) {
@@ -346,11 +369,12 @@ run_protein_umap <- function(
 #' lengths(obj$protein_gates)
 #' @export
 set_protein_gates <- function(obj, gates) {
-    if (!is.list(gates) || is.null(names(gates)) || any(!nzchar(names(gates)))) {
+    check_scigma_object(obj, "proteins")
+    if (!is.list(gates) || is.null(names(gates)) || anyNA(names(gates)) || any(!nzchar(names(gates)))) {
         stop("`gates` must be a named list of character vectors of barcodes.", call. = FALSE)
     }
-    if (is.null(obj$mae[["proteins"]])) {
-        stop("The object has no `proteins` experiment.", call. = FALSE)
+    if (anyDuplicated(names(gates))) {
+        stop("Each gate of `gates` must have its own name.", call. = FALSE)
     }
     known <- colnames(obj$mae[["proteins"]])
     for (gate in names(gates)) {

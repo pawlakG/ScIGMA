@@ -66,6 +66,7 @@ ExpressionProfile <- R6Class(
         #'   scale (values divided by their maximum).
         #' @return A new `ExpressionProfile` object.
         initialize = function(bandwidth = 0.02) {
+            check_number(bandwidth, "bandwidth", positive = TRUE)
             self$bandwidth <- bandwidth
         },
 
@@ -76,6 +77,7 @@ ExpressionProfile <- R6Class(
         #' @return The object, invisibly. The results are in `peaks_`, `valleys_`,
         #'   `grid_` and `liklihood_`.
         fit = function(expression) {
+            check_values(expression, "expression")
             self$expression_ <- expression
             expr_max <- max(expression)
             expr_norm <- if (expr_max == 0) expression else expression / expr_max
@@ -227,6 +229,10 @@ NSP <- R6Class(
             sample_size = Inf,
             max_zero_read_cells = 0.05
         ) {
+            check_number(jitter, "jitter")
+            if (!is.null(random_state)) scigma_seed(random_state)
+            check_number(sample_size, "sample_size", min = 1, infinite = TRUE)
+            check_number(max_zero_read_cells, "max_zero_read_cells", max = 1)
             self$jitter <- jitter
             self$random_state <- random_state
             self$sample_size <- sample_size
@@ -241,6 +247,11 @@ NSP <- R6Class(
         #' @return A numeric matrix with the dimensions of `reads`; the rows of the
         #'   cells without any read are zero.
         transform = function(reads, scale = NULL) {
+            check_values(reads, "reads", matrix = TRUE)
+            if (any(reads < 0)) {
+                stop("`reads` must not hold any negative count.", call. = FALSE)
+            }
+            if (!is.null(scale)) check_number(scale, "scale", positive = TRUE)
             # A single seeded stream covers the whole transform (jitter, subsampling
             # and k-means initialisations); the session RNG is restored on exit.
             if (!is.null(self$random_state)) {
@@ -350,6 +361,8 @@ NSP <- R6Class(
         arcsinh = function(reads, jitter = NULL) {
             # Seeded by transform(); called on its own, it draws from the session RNG.
             jitter <- if (is.null(jitter)) self$jitter else jitter
+            check_values(reads, "reads", matrix = TRUE)
+            check_number(jitter, "jitter")
             noise <- matrix(
                 rnorm(length(reads), 0, jitter),
                 nrow = nrow(reads),

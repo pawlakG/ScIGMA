@@ -290,20 +290,21 @@ unannotated_variant_rowdata <- function(rowdata) {
 #'
 #' @param obj A `ScIGMA_object`, see [read_tapestri_h5()]. It is modified in
 #'   place (R6 reference semantics) and returned invisibly.
-#' @param min_dp Integer. A call whose read depth is below this value is set to
-#'   missing.
-#' @param min_gq Integer. A call whose genotype quality is below this value is
-#'   set to missing.
-#' @param vaf_ref Numeric. A reference call whose allele frequency (percent) is
-#'   above this value is set to missing.
-#' @param vaf_hom Numeric. A homozygous alternate call whose allele frequency
-#'   (percent) is below this value is set to missing.
-#' @param vaf_het Numeric. A heterozygous call whose allele frequency (percent)
-#'   is below this value is set to missing: it is a minimum, not a maximum.
-#' @param min_cell_pt Numeric. Percentage of the cells in which a variant must
+#' @param min_dp Numeric, at least 0. A call whose read depth is below this value
+#'   is set to missing.
+#' @param min_gq Numeric, at least 0. A call whose genotype quality is below this
+#'   value is set to missing.
+#' @param vaf_ref Numeric, 0 to 100. A reference call whose allele frequency
+#'   (percent) is above this value is set to missing.
+#' @param vaf_hom Numeric, 0 to 100. A homozygous alternate call whose allele
+#'   frequency (percent) is below this value is set to missing.
+#' @param vaf_het Numeric, 0 to 100. A heterozygous call whose allele frequency
+#'   (percent) is below this value is set to missing: it is a minimum, not a
+#'   maximum.
+#' @param min_cell_pt Numeric, 0 to 100. Percentage of the cells in which a variant must
 #'   have a call, and percentage of the variants at which a cell must have a
 #'   call, to be kept (see Details).
-#' @param min_mut_cell_pt Numeric. Percentage of the cells in which a variant
+#' @param min_mut_cell_pt Numeric, 0 to 100. Percentage of the cells in which a variant
 #'   must be mutated to be kept. With the default (10), a variant mutated in 10
 #'   percent of the cells or fewer is removed, so a subclone smaller than that
 #'   is not seen: lower it (for example to 1) to look for rare subclones;
@@ -346,6 +347,24 @@ filter_annotate_variants <- function(
     keep_selected = FALSE,
     annotation = NULL
 ) {
+    # Checked before the matrices are read: a wrong threshold would filter everything out, or nothing
+    check_scigma_object(obj, "dna_variants")
+    check_number(min_dp, "min_dp")
+    check_number(min_gq, "min_gq")
+    check_number(vaf_ref, "vaf_ref", max = 100)
+    check_number(vaf_hom, "vaf_hom", max = 100)
+    check_number(vaf_het, "vaf_het", max = 100)
+    check_number(min_cell_pt, "min_cell_pt", max = 100)
+    check_number(min_mut_cell_pt, "min_mut_cell_pt", max = 100)
+    check_flag(keep_selected, "keep_selected")
+    if (!is.null(annotation) && (!is.data.frame(annotation) || !"original_variant" %in% names(annotation))) {
+        stop(
+            "`annotation` must be a data frame with a column `original_variant`, ",
+            "as the Ensembl VEP query returns.",
+            call. = FALSE
+        )
+    }
+
     # 1. Pipeline execution: Filtering
     obj <- filter_variant_ScIGMA_mae(
         obj = obj,
@@ -376,13 +395,6 @@ filter_annotate_variants <- function(
     # instead of failing.
     vep_failure <- NULL
     if (!is.null(annotation)) {
-        if (!is.data.frame(annotation) || !"original_variant" %in% names(annotation)) {
-            stop(
-                "`annotation` must be a data frame with a column `original_variant`, ",
-                "as the Ensembl VEP query returns.",
-                call. = FALSE
-            )
-        }
         annot_df <- annotation[annotation$original_variant %in% variant_ids, , drop = FALSE]
     } else {
         annot_df <- tryCatch(
@@ -536,6 +548,7 @@ run_compass_inference <- function(
     chain_length <- check_count(chain_length, "chain_length")
     patient_sex <- check_patient_sex(patient_sex)
     seed <- scigma_seed(seed)
+    check_scigma_object(obj, "dna_variants")
 
     message("1/3 - Extracting HDF5 arrays and preparing matrix bindings...")
     inputs <- prepare_compass_inputs(obj)

@@ -24,9 +24,10 @@ generate_protein_biplot(
 
 \item{yvar}{The marker name for the Y axis (e.g., "CD33").}
 
-\item{logx}{Boolean. Apply log1p on the X axis. Default FALSE.}
+\item{logx}{Boolean. Apply log1p on the X axis. Default FALSE. The negative values, which some
+normalizations give, are shown as \code{-log1p(-x)}, so that no cell is left out.}
 
-\item{logy}{Boolean. Apply log1p on the Y axis. Default FALSE.}
+\item{logy}{Boolean. The same on the Y axis. Default FALSE.}
 
 \item{color_genotype}{Character vector indicating the clones to color (e.g., "clone_01"). If NULL or "None", uniform coloring.}
 

@@ -498,6 +498,10 @@ mod_analysis_DNA_server <- function(id, ScIGMA_data) {
                         if (!is_compass_locked) {
                             new_clones <- ht_res$clones
 
+                            # The copy numbers rest on the clones: they stay only when the clones do
+                            if (!cnv_uses_clones(ScIGMA_data, new_clones)) {
+                                drop_cnv_results(ScIGMA_data)
+                            }
                             ScIGMA_data$dna.clones <- new_clones
 
                             if (!isTRUE(use_imputed)) {
@@ -507,8 +511,6 @@ mod_analysis_DNA_server <- function(id, ScIGMA_data) {
                             ScIGMA_data$dna_clone_colors <- generate_clone_palette(
                                 ScIGMA_data$dna.clones
                             )
-
-                            ScIGMA_data$cnv_dp_filtered <- NULL
                         }
                     }
 

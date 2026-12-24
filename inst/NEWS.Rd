@@ -1,6 +1,24 @@
 \name{ScIGMANews}
 \title{ScIGMA News}
 
+\section{Changes in version 0.99.24}{
+  \itemize{
+    \item CNV tab: the ploidy is computed again each time the filters are
+      applied. It was computed only when the name of the reference clone
+      changed, so that after another selection of variants, a renamed clone or
+      other thresholds the figures could still show the previous result.
+      \code{run_cnv_analysis()} was not concerned. A selection that changes the
+      clones now removes the copy numbers, and filters that keep no cell give
+      a message instead of ending the session.
+    \item Protein biplot, with a logarithmic scale: the cells whose normalized
+      abundance is -1 or less were not drawn, and could not be gated. The
+      negative values are now shown as \code{-log1p(-x)}, in the application
+      and in \code{generate_protein_biplot()}; the positive ones do not change.
+    \item Two gates can no longer have the same name, which gave an error in the
+      multi-omics tab: the second one is called \code{name_2}, with a message.
+  }
+}
+
 \section{Changes in version 0.99.23}{
   \itemize{
     \item The MultiAssayExperiment of the Download tab is now a \code{.zip}

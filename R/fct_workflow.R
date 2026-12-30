@@ -87,7 +87,7 @@ select_variants <- function(obj, variant_ids) {
 # Fields of the object that a selection of variants changes
 selection_fields <- c(
     "mae", "variants.filtered", "dna.clones", "dna.clones_pre_compass", "dna_clones_renamed", "dna_clone_colors",
-    "dna_clone_names", "cnv.active.clones", "ploidy.mtx", "seed_log"
+    "dna_clone_names", "cnv.active.clones", "cnv_dp_filtered", "is_cnv_filtered", "ploidy.mtx", "seed_log"
 )
 
 #' Store the selected variants and the clones that they define
@@ -132,8 +132,7 @@ drop_clone_results <- function(obj, keep_compass = FALSE) {
         obj$seed_log$COMPASS <- NULL
     }
     obj$dna_clones_renamed <- NULL
-    obj$cnv.active.clones <- NULL
-    obj$ploidy.mtx <- NULL
+    drop_cnv_results(obj)
     invisible(obj)
 }
 

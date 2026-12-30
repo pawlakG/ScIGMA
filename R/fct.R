@@ -192,3 +192,21 @@ sanitize_gate_name <- function(gate_name) {
     clean_name <- gsub("^_|_$", "", clean_name)
     return(clean_name)
 }
+
+#' Name of a new gate, different from those of the other gates
+#'
+#' The figures and the exported tables tell the gates apart by their names.
+#'
+#' @param name Character. The name asked for.
+#' @param used Character vector. The names of the other gates.
+#' @return `name`, or `name` followed by the first free number from 2 (`name_2`).
+#' @noRd
+unique_gate_name <- function(name, used) {
+    candidate <- name
+    number <- 1L
+    while (candidate %in% used) {
+        number <- number + 1L
+        candidate <- paste0(name, "_", number)
+    }
+    candidate
+}

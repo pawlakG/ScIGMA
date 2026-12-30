@@ -124,10 +124,10 @@ protein_biplot_data <- function(input, ScIGMA_data, current_indices) {
     )
 
     if (input$logx) {
-        plot_df$x <- log1p(plot_df$x)
+        plot_df$x <- signed_log1p(plot_df$x)
     }
     if (input$logy) {
-        plot_df$y <- log1p(plot_df$y)
+        plot_df$y <- signed_log1p(plot_df$y)
     }
 
     plot_df

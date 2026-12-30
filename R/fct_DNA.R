@@ -1128,7 +1128,7 @@ set_compass_clones <- function(obj, target_vars) {
 #' @description
 #' The imputed genotypes, the metadata of the run (and with them the origin of
 #' the genotypes) and what follows from them: the clones, their renaming and the
-#' clones that the CNV analysis uses. Called when the selection of the variants
+#' copy-number analysis. Called when the selection of the variants
 #' changes, so that no stale COMPASS result is read afterwards (the assay used to
 #' outlive the purge of the metadata).
 #'
@@ -1148,7 +1148,7 @@ drop_compass_results <- function(obj) {
     }
     obj$dna.clones <- NULL
     obj$dna_clones_renamed <- NULL
-    obj$cnv.active.clones <- NULL
+    drop_cnv_results(obj)
     # The names of the native clones stay; those of the COMPASS genotypes go
     if (!is.null(obj$dna_clone_names)) {
         native <- obj$dna_clone_names[obj$dna_clone_names$Source == "native", , drop = FALSE]

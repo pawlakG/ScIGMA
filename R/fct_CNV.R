@@ -871,6 +871,35 @@ plot_cnv_genome <- function(
     return(p)
 }
 
+#' Remove the results of the copy-number analysis
+#'
+#' They rest on the clones: kept after a change of the clones, the ploidy of the former ones would be
+#' shown as that of the new ones.
+#'
+#' @param obj A `ScIGMA_object` (R6), modified in place.
+#' @return The object, invisibly.
+#' @noRd
+drop_cnv_results <- function(obj) {
+    obj$cnv.active.clones <- NULL
+    obj$cnv_dp_filtered <- NULL
+    obj$is_cnv_filtered <- FALSE
+    obj$ploidy.mtx <- NULL
+    invisible(obj)
+}
+
+#' Whether the copy-number analysis rests on these clones
+#'
+#' @param obj A `ScIGMA_object` (R6).
+#' @param clones Named factor of clones by barcode.
+#' @return `TRUE` when the analysis was made with the same clone in each cell.
+#' @noRd
+cnv_uses_clones <- function(obj, clones) {
+    active <- obj$cnv.active.clones
+    !is.null(active) &&
+        identical(names(active), names(clones)) &&
+        identical(as.character(active), as.character(clones))
+}
+
 #' Check the arguments shared by the two CNV figures
 #'
 #' @param obj,features,projection_type Arguments of the figures. Each figure accepts the name that the

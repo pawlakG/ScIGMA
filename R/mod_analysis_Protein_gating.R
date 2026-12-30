@@ -170,6 +170,15 @@ protein_gate_create_server <- function(input, output, session, ScIGMA_data, r_st
         if (safe_name == "") {
             safe_name <- paste0("Gate_", length(r_state$subsets))
         }
+        used_names <- vapply(r_state$subset_meta, function(meta) meta$name, character(1))
+        if (safe_name %in% used_names) {
+            taken <- safe_name
+            safe_name <- unique_gate_name(taken, used_names)
+            showNotification(
+                sprintf("A gate is already called '%s': the new one is called '%s'.", taken, safe_name),
+                type = "message"
+            )
+        }
 
         # Save Indices & Meta
         r_state$subsets[[new_id]] <- r_state$temp_selection

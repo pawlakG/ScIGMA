@@ -763,6 +763,18 @@ generate_protein_barplot <- function(obj, title = "Protein Percentage Distributi
     plot_protein_barplot(obj, title = title)
 }
 
+#' Logarithm of the abundances of a biplot
+#'
+#' `log1p()` for the positive values and its mirror for the negative ones, which the DSB and NSP
+#' normalizations give: `log1p()` is not defined at -1 and below, and the cells were not drawn.
+#'
+#' @param x Numeric vector.
+#' @return Numeric vector, in the same order as `x` and finite where `x` is.
+#' @noRd
+signed_log1p <- function(x) {
+    sign(x) * log1p(abs(x))
+}
+
 #' Generate Protein Biplot (e.g. CD19 vs CD33)
 #'
 #' @description
@@ -773,8 +785,9 @@ generate_protein_barplot <- function(obj, title = "Protein Percentage Distributi
 #' @param obj A ScIGMA_data object.
 #' @param xvar The marker name for the X axis (e.g., "CD19").
 #' @param yvar The marker name for the Y axis (e.g., "CD33").
-#' @param logx Boolean. Apply log1p on the X axis. Default FALSE.
-#' @param logy Boolean. Apply log1p on the Y axis. Default FALSE.
+#' @param logx Boolean. Apply log1p on the X axis. Default FALSE. The negative values, which some
+#'   normalizations give, are shown as `-log1p(-x)`, so that no cell is left out.
+#' @param logy Boolean. The same on the Y axis. Default FALSE.
 #' @param color_genotype Character vector indicating the clones to color (e.g., "clone_01"). If NULL or "None", uniform coloring.
 #' @param title The plot title.
 #' @param show_origin Logical. With clones, name each one with its size and the
@@ -844,8 +857,8 @@ generate_protein_biplot <- function(
         custom_id = colnames(ptn_matrix)
     )
 
-    if (logx) plot_df$x <- log1p(plot_df$x)
-    if (logy) plot_df$y <- log1p(plot_df$y)
+    if (logx) plot_df$x <- signed_log1p(plot_df$x)
+    if (logy) plot_df$y <- signed_log1p(plot_df$y)
 
     color_formula <- NULL
     color_palette <- NULL

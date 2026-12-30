@@ -435,6 +435,8 @@ mod_analysis_CNV_server <- function(id, ScIGMA_data) {
                 ScIGMA_data$cnv.active.clones <- active_clones
                 ScIGMA_data$cnv_dp_filtered <- step$filtered_data
                 ScIGMA_data$is_cnv_filtered <- TRUE
+                # The ploidy of the previous clones and filters, computed again below
+                ScIGMA_data$ploidy.mtx <- NULL
                 record_analysis_step(ScIGMA_data, "cnv", list(
                     function_called = "filter_cnv_matrix_by_completeness, cnv_active_clones",
                     amp_completeness = cnv_ampCompleteness,
@@ -462,8 +464,12 @@ mod_analysis_CNV_server <- function(id, ScIGMA_data) {
             }
         )
 
-        # Observe event for ploidy computation
-        observeEvent(input$cnv_diploidClone, {
+        # Observe event for ploidy computation: after each filter as well, since the name of the
+        # reference clone may stay the same when the clones or the filters change
+        observeEvent({
+            watch("CNV_filtered")
+            input$cnv_diploidClone
+        }, {
             req(input$cnv_diploidClone)
             req(ScIGMA_data$cnv_dp_filtered)
             message("Recomputing ploidy ...")
@@ -474,12 +480,32 @@ mod_analysis_CNV_server <- function(id, ScIGMA_data) {
                 ScIGMA_data$dna.clones
             }
 
-            ploidy_data <- process_cnv_to_clonal_profile(
-                ScIGMA_data$cnv_dp_filtered,
-                clones_to_use,
-                diploid_ref = input$cnv_diploidClone,
-                exclude_clone = "small"
+            # Until the interface shows the new clones, the input may name a former one
+            req(input$cnv_diploidClone %in% levels(clones_to_use))
+
+            ploidy_data <- tryCatch(
+                process_cnv_to_clonal_profile(
+                    ScIGMA_data$cnv_dp_filtered,
+                    clones_to_use,
+                    diploid_ref = input$cnv_diploidClone,
+                    exclude_clone = "small"
+                ),
+                error = function(e) {
+                    reason <- if (length(ScIGMA_data$cnv_dp_filtered$cell_selection) == 0L) {
+                        "no cell passes the filters, lower their thresholds."
+                    } else {
+                        conditionMessage(e)
+                    }
+                    shiny::showNotification(paste("The ploidy was not computed:", reason), type = "error")
+                    NULL
+                }
             )
+            if (is.null(ploidy_data)) {
+                # No figure rather than that of the previous result
+                ScIGMA_data$ploidy.mtx <- NULL
+                trigger("CNV_ploidy_computed")
+                return()
+            }
             record_analysis_step(ScIGMA_data, "cnv_profile", list(
                 function_called = "process_cnv_to_clonal_profile",
                 diploid_reference_clone = input$cnv_diploidClone,
@@ -556,6 +582,9 @@ mod_analysis_CNV_server <- function(id, ScIGMA_data) {
                 )
             },
             {
+                if (is.null(ScIGMA_data$ploidy.mtx)) {
+                    output$dynamic_plot_container <- renderUI(NULL)
+                }
                 req(input$cnv_plotType, ScIGMA_data$ploidy.mtx)
 
                 cnv_plotType <- input$cnv_plotType
@@ -590,6 +619,7 @@ mod_analysis_CNV_server <- function(id, ScIGMA_data) {
                     })
 
                     req(input$cnv_xAxis_projection, input$cnv_lineplot_cluster)
+                    req(input$cnv_lineplot_cluster %in% colnames(ScIGMA_data$ploidy.mtx))
 
                     tmp_plot <- tryCatch(
                         generate_cnv_lineplot_filtered(
